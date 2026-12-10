@@ -60,3 +60,14 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Samino
+build/
+DerivedData/
+.DS_Store
+# Internal working documents (local only)
+CLAUDE.md
+.claude/
+docs/STATUS.md
+docs/HISTORY.md
+docs/REVIEW.md
