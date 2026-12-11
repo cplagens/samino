@@ -63,6 +63,8 @@ fastlane/test_output
 
 # Samino
 build/
+web/node_modules/
+web/dist/
 DerivedData/
 .DS_Store
 # Internal working documents (local only)
