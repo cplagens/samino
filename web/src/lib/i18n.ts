@@ -362,6 +362,34 @@ export const de: Record<string, string> = {
     'Nein, eine andere',
   'Waiting for your other device to allow it…':
     'Warte, bis dein anderes Gerät es erlaubt …',
+  'Attachments':
+    'Anhänge',
+  'Add photo or file':
+    'Foto oder Datei hinzufügen',
+  'Take photo':
+    'Foto aufnehmen',
+  'Adding…':
+    'Wird hinzugefügt …',
+  '"{name}" is too large (at most {size}).':
+    '„{name}“ ist zu groß (höchstens {size}).',
+  '"{name}" could not be added.':
+    '„{name}“ konnte nicht hinzugefügt werden.',
+  'Delete this attachment?':
+    'Diesen Anhang löschen?',
+  'Remove {name}':
+    '{name} entfernen',
+  'Live Photo':
+    'Live Photo',
+  'Press and hold to play the Live Photo':
+    'Gedrückt halten, um das Live Photo abzuspielen',
+  'Open or save':
+    'Öffnen oder sichern',
+  'Close':
+    'Schließen',
+  'Attachments: {n} ({size})':
+    'Anhänge: {n} ({size})',
+  'Used on this device: {size}':
+    'Auf diesem Gerät belegt: {size}',
 };
 
 let lang: Lang = typeof navigator === 'undefined' ? 'en' : detectLang();
@@ -393,6 +421,23 @@ export function formatDay(day: string): string {
 
 export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+}
+
+/** File size in the current language, e.g. "1.2 MB" / "1,2 MB" (decimal units). */
+export function formatBytes(bytes: number): string {
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(locale(), {
+    style: 'unit',
+    unit: units[unit],
+    unitDisplay: 'short',
+    maximumFractionDigits: unit > 0 && value < 10 ? 1 : 0,
+  }).format(value);
 }
 
 export function formatDateTime(iso: string): string {

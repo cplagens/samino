@@ -4,12 +4,18 @@ import {
   MAX_ATTACHMENT_BYTES,
   PHOTO_MAX_SIDE,
   THUMBNAIL_MAX_SIDE,
+  deletionGroup,
   fitSize,
+  motionOf,
+  pairMotion,
+  visibleAttachments,
+  type Attachment,
   prepareAttachment,
   renameForType,
   type DecodedImage,
   type ImageDecoder,
 } from '../src/lib/attachments';
+import { formatBytes, setLang } from '../src/lib/i18n';
 
 function file(bytes: number | string, name: string, type: string): Blob & { name: string } {
   const body = typeof bytes === 'number' ? new Uint8Array(bytes) : bytes;
@@ -87,5 +93,43 @@ describe('attachments', () => {
   it('refuses files over the size limit', async () => {
     const big = file(MAX_ATTACHMENT_BYTES + 1, 'video.mov', 'video/quicktime');
     await expect(prepareAttachment(big, 'e', fakeDecoder(1, 1))).rejects.toBeInstanceOf(AttachmentTooLargeError);
+  });
+});
+
+function att(id: string, type: string): Attachment {
+  return { id, entryId: 'e', name: id, type, size: 1, created: '2026-12-13T10:00:00.000Z', data: new ArrayBuffer(1) };
+}
+
+describe('Live Photo motion', () => {
+  it('pairs one photo and one video added together', () => {
+    const batch = pairMotion([att('v', 'video/quicktime'), att('p', 'image/jpeg')]);
+    expect(batch.find((a) => a.id === 'v')?.motionOf).toBe('p');
+    expect(visibleAttachments(batch).map((a) => a.id)).toEqual(['p']);
+    expect(motionOf(batch, batch[1])?.id).toBe('v');
+    expect(deletionGroup(batch, 'p')).toEqual(['p', 'v']);
+    expect(deletionGroup(batch, 'v')).toEqual(['v']);
+  });
+
+  it('does not guess when the batch is ambiguous', () => {
+    const batch = pairMotion([att('p1', 'image/jpeg'), att('p2', 'image/png'), att('v', 'video/mp4')]);
+    expect(batch.every((a) => a.motionOf === undefined)).toBe(true);
+    expect(pairMotion([att('v', 'video/mp4'), att('f', 'application/pdf')])[0].motionOf).toBeUndefined();
+  });
+
+  it('shows a motion video whose photo is gone', () => {
+    const orphan = { ...att('v', 'video/mp4'), motionOf: 'deleted' };
+    expect(visibleAttachments([orphan]).map((a) => a.id)).toEqual(['v']);
+  });
+});
+
+describe('formatBytes', () => {
+  it('uses decimal units and the current language', () => {
+    setLang('en');
+    expect(formatBytes(512)).toBe('512 byte');
+    expect(formatBytes(1_500)).toBe('1.5 kB');
+    expect(formatBytes(25_000_000)).toBe('25 MB');
+    setLang('de');
+    expect(formatBytes(1_234_567)).toBe('1,2 MB');
+    setLang('en');
   });
 });

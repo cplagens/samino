@@ -148,6 +148,23 @@ export class Database {
     await done(tx);
   }
 
+  /** Number and total size of all attachments (walks the store one record at a time). */
+  attachmentUsage(): Promise<{ count: number; bytes: number }> {
+    return new Promise((resolve, reject) => {
+      const usage = { count: 0, bytes: 0 };
+      const cursor = this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).openCursor();
+      cursor.onsuccess = () => {
+        const current = cursor.result;
+        if (!current) return resolve(usage);
+        const a = current.value as Attachment;
+        usage.count += 1;
+        usage.bytes += a.size + (a.thumbnail?.byteLength ?? 0);
+        current.continue();
+      };
+      cursor.onerror = () => reject(cursor.error);
+    });
+  }
+
   allAttachmentTombstones(): Promise<Tombstone[]> {
     return request(this.db.transaction(ATTACHMENT_TOMBSTONES).objectStore(ATTACHMENT_TOMBSTONES).getAll());
   }

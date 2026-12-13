@@ -48,6 +48,7 @@ JournalEntry                      PromptAnswer                 TrainingSession
 Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
   id, entryId, name, type (MIME), size, created
   data: ArrayBuffer   thumbnail?: ArrayBuffer (JPEG, images)   width?, height?
+  motionOf?: id of the photo whose Live Photo motion this video is
   Deleted attachments leave a Tombstone in `attachmentTombstones`.
 ```
 
@@ -59,6 +60,11 @@ Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
   PNG, the rest becomes JPEG), which drops EXIF metadata such as location; a photo the browser
   cannot decode is kept unchanged. Limit 25 MB per stored file. Deleting an entry (locally or via a
   synced tombstone) deletes its attachments in the same transaction, with tombstones.
+- Live Photo motion: web pickers deliver only the still, so the user adds the photo together with
+  the Live Photo saved as a video. A batch of exactly one image and one video is paired
+  (`motionOf`); the strip hides the video, the viewer plays it on press-and-hold, and deleting the
+  photo deletes its video.
+- In the editor, added and removed attachments stay pending until Save (Cancel discards them).
 
 ## 4. Security model
 

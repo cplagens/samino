@@ -61,6 +61,7 @@ function csp(env: Record<string, string>): string {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
     ["connect-src 'self'", ...sync].join(' '),
     "manifest-src 'self'",
     "worker-src 'self'",

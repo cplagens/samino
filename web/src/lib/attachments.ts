@@ -22,6 +22,8 @@ export interface Attachment {
   /** Pixel size of an image. */
   width?: number;
   height?: number;
+  /** Set on a short video that belongs to a photo (Live Photo motion): the photo's id. */
+  motionOf?: string;
 }
 
 /** Longest side of a stored photo, in pixels. */
@@ -139,4 +141,40 @@ export async function decodeImage(blob: Blob): Promise<DecodedImage> {
     },
     close: () => bitmap.close(),
   };
+}
+
+export const isImage = (a: Pick<Attachment, 'type'>): boolean => a.type.startsWith('image/');
+export const isVideo = (a: Pick<Attachment, 'type'>): boolean => a.type.startsWith('video/');
+
+/**
+ * Live Photo motion: web pickers deliver only the still, so the user adds the photo and the
+ * Live Photo saved as a video together. When one batch holds exactly one image and one video,
+ * the video is marked as the photo's motion. Returns the batch (the video carries `motionOf`).
+ */
+export function pairMotion(batch: Attachment[]): Attachment[] {
+  const images = batch.filter(isImage);
+  const videos = batch.filter(isVideo);
+  if (images.length !== 1 || videos.length !== 1) return batch;
+  return batch.map((a) => (a === videos[0] ? { ...a, motionOf: images[0].id } : a));
+}
+
+/** The attachments shown in a strip: a photo's motion video is hidden behind its photo. */
+export function visibleAttachments(list: Attachment[]): Attachment[] {
+  const ids = new Set(list.map((a) => a.id));
+  return list.filter((a) => !(a.motionOf && ids.has(a.motionOf)));
+}
+
+/** The motion video of a photo, if it has one. */
+export function motionOf(list: Attachment[], photo: Attachment): Attachment | undefined {
+  return list.find((a) => a.motionOf === photo.id);
+}
+
+/** Ids deleted together with `id`: the attachment and its motion video. */
+export function deletionGroup(list: Attachment[], id: string): string[] {
+  return [id, ...list.filter((a) => a.motionOf === id).map((a) => a.id)];
+}
+
+/** The attachment as a File, for viewing, sharing or saving. */
+export function attachmentFile(a: Attachment): File {
+  return new File([a.data], a.name, { type: a.type || 'application/octet-stream' });
 }

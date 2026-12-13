@@ -87,7 +87,7 @@ web/
       export.ts                Markdown export
       router.svelte.ts, platform.ts, speech.svelte.ts, confirm.svelte.ts, update.svelte.ts
     views/                     One component per screen
-    components/                Header, tab bar, mood picker, entry row, sheets
+    components/                Header, tab bar, mood picker, entry row, sheets, attachment strip/viewer
   tests/                       Vitest
 ```
 

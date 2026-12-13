@@ -9,6 +9,7 @@ import {
   type BackupFile,
   type MergeResult,
 } from './backup';
+import type { Attachment } from './attachments';
 import { Database } from './db';
 import {
   answerPairing,
@@ -359,6 +360,22 @@ export class AppState {
     await this.store.deleteEntry(id);
     this.entries = this.entries.filter((e) => e.id !== id);
     this.requestSync();
+  }
+
+  // MARK: Attachments (not synced yet: W.A4)
+
+  attachmentsOf(entryId: string): Promise<Attachment[]> {
+    return this.store.attachmentsOf(entryId);
+  }
+
+  /** Stores new attachments and deletes removed ones (with tombstones). */
+  async changeAttachments(added: Attachment[], removedIds: string[]): Promise<void> {
+    for (const a of added) await this.store.putAttachment(a);
+    for (const id of removedIds) await this.store.deleteAttachment(id);
+  }
+
+  attachmentUsage(): Promise<{ count: number; bytes: number }> {
+    return this.store.attachmentUsage();
   }
 
   sessionCount(exerciseId: string): number {

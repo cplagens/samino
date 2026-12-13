@@ -130,6 +130,15 @@ describe('Database', () => {
     db.close();
   });
 
+  it('sums attachment usage', async () => {
+    const db = await Database.open('attach-usage', new IDBFactory());
+    expect(await db.attachmentUsage()).toEqual({ count: 0, bytes: 0 });
+    await db.putAttachment(attachment('a', 'e1', '2026-12-13T10:00:00.000Z'));
+    await db.putAttachment({ ...attachment('b', 'e2', '2026-12-13T10:00:00.000Z'), thumbnail: new ArrayBuffer(4) });
+    expect(await db.attachmentUsage()).toEqual({ count: 2, bytes: 10 });
+    db.close();
+  });
+
   it('a synced entry delete also deletes its attachments', async () => {
     const db = await Database.open('attach-sync', new IDBFactory());
     const entry = createEntry({ body: 'weg mit Foto' });

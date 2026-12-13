@@ -1,7 +1,10 @@
 <script lang="ts">
+  import AttachmentStrip from '../components/AttachmentStrip.svelte';
+  import AttachmentViewer from '../components/AttachmentViewer.svelte';
   import Header from '../components/Header.svelte';
   import Icon from '../components/Icon.svelte';
   import { app } from '../lib/app.svelte';
+  import { deletionGroup, motionOf, type Attachment } from '../lib/attachments';
   import { ask } from '../lib/confirm.svelte';
   import { mood } from '../lib/content';
   import { formatDateTime, t } from '../lib/i18n';
@@ -18,6 +21,23 @@
   const text = $derived(entry ? plainText(entry, t('Yes'), t('No')) : '');
 
   $effect(() => () => readAloud.stop());
+
+  let attachments = $state.raw<Attachment[]>([]);
+  let viewing = $state<Attachment | null>(null);
+
+  $effect(() => {
+    let current = true;
+    app.attachmentsOf(id).then((list) => current && (attachments = list));
+    return () => (current = false);
+  });
+
+  async function removeAttachment(a: Attachment) {
+    if (!(await ask(t('Delete this attachment?'), t('Delete'), true))) return;
+    const group = deletionGroup(attachments, a.id);
+    await app.changeAttachments([], group);
+    attachments = attachments.filter((x) => !group.includes(x.id));
+    viewing = null;
+  }
 
   async function remove() {
     if (!entry) return;
@@ -72,6 +92,8 @@
     {/each}
 
     {#if entry.body}<p class="body">{entry.body}</p>{/if}
+
+    <AttachmentStrip {attachments} onopen={(a) => (viewing = a)} />
   </article>
 
   <section class="group">
@@ -84,6 +106,16 @@
       <span>{t('Delete')}</span>
     </button>
   </section>
+
+  {#if viewing}
+    {@const shown = viewing}
+    <AttachmentViewer
+      attachment={shown}
+      motion={motionOf(attachments, shown)}
+      onclose={() => (viewing = null)}
+      ondelete={() => removeAttachment(shown)}
+    />
+  {/if}
 {/if}
 
 <style>

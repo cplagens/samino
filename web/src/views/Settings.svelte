@@ -5,11 +5,16 @@
   import { app } from '../lib/app.svelte';
   import { ask } from '../lib/confirm.svelte';
   import { journalToMarkdown } from '../lib/export';
-  import { t } from '../lib/i18n';
+  import { formatBytes, t } from '../lib/i18n';
   import { dateStamp, isStandalone, shareOrDownload } from '../lib/platform';
   import { syncConfigs } from '../lib/sync/provider';
 
   const syncOffered = syncConfigs().length > 0;
+
+  let attachmentUsage = $state<{ count: number; bytes: number } | null>(null);
+  let deviceUsage = $state<number | null>(null);
+  app.attachmentUsage().then((usage) => (attachmentUsage = usage), () => {});
+  navigator.storage?.estimate?.().then((estimate) => (deviceUsage = estimate.usage ?? null), () => {});
 
   const days = $derived(app.daysSinceBackup());
   const backupLabel = $derived(
@@ -68,6 +73,18 @@
     <span class="accent"><Icon name="journal" /></span>
     <span>{t('Entries: {n}', { n: app.entries.length })}</span>
   </div>
+  {#if attachmentUsage}
+    <div class="cell">
+      <span class="accent"><Icon name="paperclip" /></span>
+      <span>{t('Attachments: {n} ({size})', { n: attachmentUsage.count, size: formatBytes(attachmentUsage.bytes) })}</span>
+    </div>
+  {/if}
+  {#if deviceUsage !== null}
+    <div class="cell">
+      <span class="accent"><Icon name="info" /></span>
+      <span>{t('Used on this device: {size}', { size: formatBytes(deviceUsage) })}</span>
+    </div>
+  {/if}
   <div class="cell">
     <span class={app.persistent ? 'ok' : 'warn'}><Icon name={app.persistent ? 'check' : 'info'} /></span>
     <span>{app.persistent ? t('Stored permanently') : t('Not marked as permanent yet')}</span>

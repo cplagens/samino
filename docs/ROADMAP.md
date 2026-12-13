@@ -33,7 +33,7 @@ files as name + size). Encrypted in backup and sync like the entries.
   thumbnail), IndexedDB v3 `attachments` store with upgrade test; photos shrunk to ~2000 px and
   re-encoded (removes location and other metadata); size limit per file; deleting an entry
   deletes its attachments (with tombstones)
-- [ ] W.A2 UI: add from files, camera, paste; strip in editor and detail view; image viewer;
+- [x] W.A2 UI: add from files, camera, paste; strip in editor and detail view; image viewer;
   other files open via the share sheet ("open with") or download; delete behind a confirmation;
   storage use in Settings; Live Photo motion: a photo and a short video added together (the user
   saves the Live Photo as a video in Photos, since web pickers deliver only the still) are paired
