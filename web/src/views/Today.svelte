@@ -64,7 +64,7 @@
     font-weight: 700;
     padding: 4px 9px;
     border-radius: 999px;
-    color: var(--accent);
-    background: var(--accent-soft);
+    color: var(--warm);
+    background: var(--warm-soft);
   }
 </style>

@@ -87,6 +87,7 @@
     border-radius: 5px;
   }
   .inline-title {
+    font-family: var(--font-rounded);
     font-size: 17px;
     font-weight: 600;
     margin: 0;
@@ -104,6 +105,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    font-family: var(--font-rounded);
     font-size: 34px;
     font-weight: 700;
     margin: 2px 4px 4px;

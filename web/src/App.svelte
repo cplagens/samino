@@ -135,6 +135,6 @@
     padding: 10px 14px;
     border-radius: 14px;
     background: var(--card);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 20px rgba(90, 60, 30, 0.18);
   }
 </style>
