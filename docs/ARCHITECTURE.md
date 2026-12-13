@@ -44,12 +44,21 @@ JournalEntry                      PromptAnswer                 TrainingSession
   mood: 1…5 | null                Tombstone (deleted entry, for sync)
   isFavorite: boolean               id, deletedAt
   answers: PromptAnswer[]
+
+Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
+  id, entryId, name, type (MIME), size, created
+  data: ArrayBuffer   thumbnail?: ArrayBuffer (JPEG, images)   width?, height?
+  Deleted attachments leave a Tombstone in `attachmentTombstones`.
 ```
 
 - A check-in is a `JournalEntry` with `kind = morning/evening` and one `PromptAnswer` per prompt.
   The prompt text is copied into the answer so old entries stay readable when templates change.
 - Prompt and training ids (`src/lib/content.ts`) are stored with answers – never rename one.
 - Unknown values in a backup fall back to defaults (forward compatibility).
+- Photos (JPEG/PNG/WebP/HEIC/HEIF/AVIF) are shrunk to 2000 px and re-encoded on the device (PNG stays
+  PNG, the rest becomes JPEG), which drops EXIF metadata such as location; a photo the browser
+  cannot decode is kept unchanged. Limit 25 MB per stored file. Deleting an entry (locally or via a
+  synced tombstone) deletes its attachments in the same transaction, with tombstones.
 
 ## 4. Security model
 

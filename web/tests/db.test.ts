@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Database } from '../src/lib/db';
 import { createDeviceKeys, createJournalKey } from '../src/lib/sync/keys';
 import { createEntry } from '../src/lib/model';
+import type { Attachment } from '../src/lib/attachments';
 
 describe('Database', () => {
   it('stores, lists, updates and deletes entries', async () => {
@@ -71,6 +72,73 @@ describe('Database', () => {
     expect(await db.allTombstones()).toEqual([]);
     await db.deleteEntry(entry.id, '2026-12-13T10:00:00.000Z');
     expect(await db.allTombstones()).toEqual([{ id: entry.id, deletedAt: '2026-12-13T10:00:00.000Z' }]);
+    db.close();
+  });
+
+  it('upgrades a version 2 database to attachments without touching its data', async () => {
+    const factory = new IDBFactory();
+    const entry = createEntry({ body: 'aus Version 2' });
+    await new Promise<void>((resolve, reject) => {
+      const req = factory.open('upgrade2', 2);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        db.createObjectStore('entries', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+        db.createObjectStore('trainingSessions', { keyPath: 'id' }).createIndex('trainingId', 'trainingId');
+        db.createObjectStore('meta', { keyPath: 'key' });
+        db.createObjectStore('tombstones', { keyPath: 'id' });
+        req.transaction!.objectStore('entries').put(entry);
+        req.transaction!.objectStore('tombstones').put({ id: 'old', deletedAt: '2026-12-01T10:00:00.000Z' });
+      };
+      req.onsuccess = () => {
+        req.result.close();
+        resolve();
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    const db = await Database.open('upgrade2', factory);
+    expect(await db.allEntries()).toEqual([entry]);
+    expect(await db.allTombstones()).toEqual([{ id: 'old', deletedAt: '2026-12-01T10:00:00.000Z' }]);
+    expect(await db.attachmentsOf(entry.id)).toEqual([]);
+    expect(await db.allAttachmentTombstones()).toEqual([]);
+    db.close();
+  });
+
+  it('stores attachments by entry; deletes leave tombstones', async () => {
+    const db = await Database.open('attach', new IDBFactory());
+    const entry = createEntry({ body: 'mit Foto' });
+    const other = createEntry({ body: 'ohne' });
+    await db.putEntry(entry);
+    await db.putEntry(other);
+    const a = attachment('a', entry.id, '2026-12-13T10:00:00.000Z');
+    const b = attachment('b', entry.id, '2026-12-13T09:00:00.000Z');
+    const c = attachment('c', other.id, '2026-12-13T09:00:00.000Z');
+    for (const x of [a, b, c]) await db.putAttachment(x);
+
+    expect((await db.attachmentsOf(entry.id)).map((x) => x.id)).toEqual(['b', 'a']);
+    expect(new Uint8Array((await db.getAttachment('a'))!.data)).toEqual(new Uint8Array([1, 2, 3]));
+
+    await db.deleteAttachment('b', '2026-12-13T11:00:00.000Z');
+    expect((await db.attachmentsOf(entry.id)).map((x) => x.id)).toEqual(['a']);
+    expect(await db.allAttachmentTombstones()).toEqual([{ id: 'b', deletedAt: '2026-12-13T11:00:00.000Z' }]);
+
+    await db.deleteEntry(entry.id, '2026-12-13T12:00:00.000Z');
+    expect(await db.attachmentsOf(entry.id)).toEqual([]);
+    expect(await db.getAttachment('a')).toBeUndefined();
+    expect((await db.allAttachmentTombstones()).map((t) => t.id).sort()).toEqual(['a', 'b']);
+    expect((await db.attachmentsOf(other.id)).map((x) => x.id)).toEqual(['c']);
+    db.close();
+  });
+
+  it('a synced entry delete also deletes its attachments', async () => {
+    const db = await Database.open('attach-sync', new IDBFactory());
+    const entry = createEntry({ body: 'weg mit Foto' });
+    await db.putEntry(entry);
+    await db.putAttachment(attachment('a', entry.id, '2026-12-13T10:00:00.000Z'));
+    await db.applySyncItems([{ kind: 'tombstone', id: entry.id, deletedAt: '2099-12-13T10:00:00.000Z' }]);
+    expect(await db.allEntries()).toEqual([]);
+    expect(await db.attachmentsOf(entry.id)).toEqual([]);
+    expect(await db.allAttachmentTombstones()).toEqual([{ id: 'a', deletedAt: '2099-12-13T10:00:00.000Z' }]);
     db.close();
   });
 
@@ -162,3 +230,7 @@ describe('applySyncItems', () => {
     db.close();
   });
 });
+
+function attachment(id: string, entryId: string, created: string): Attachment {
+  return { id, entryId, name: `${id}.txt`, type: 'text/plain', size: 3, created, data: new Uint8Array([1, 2, 3]).buffer };
+}

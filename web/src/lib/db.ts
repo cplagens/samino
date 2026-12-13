@@ -1,6 +1,7 @@
 // IndexedDB storage. Everything lives on this device, in the browser storage of the app's address
 // (origin). Schema changes get a new DB_VERSION and an upgrade step – never a reset.
 
+import type { Attachment } from './attachments';
 import { nowISO, type JournalEntry, type TrainingSession } from './model';
 import type { JournalSession, LocalStore, SyncState } from './sync/engine';
 import type { DeviceKeys } from './sync/keys';
@@ -8,12 +9,14 @@ import { replaces, type SyncItem } from './sync/merge';
 import type { PendingSignIn, PendingStore, Tokens } from './sync/oauth';
 
 export const DB_NAME = 'samino';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 const ENTRIES = 'entries';
 const SESSIONS = 'trainingSessions';
 const TOMBSTONES = 'tombstones';
 const META = 'meta';
+const ATTACHMENTS = 'attachments';
+const ATTACHMENT_TOMBSTONES = 'attachmentTombstones';
 
 /** A deleted entry, kept so that sync can pass the delete on to the other devices. */
 export interface Tombstone {
@@ -44,6 +47,18 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/** Deletes all attachments of an entry inside `tx`, leaving a tombstone for each. */
+function deleteAttachmentsOf(tx: IDBTransaction, entryId: string, deletedAt: string): void {
+  const attachments = tx.objectStore(ATTACHMENTS);
+  const keys = attachments.index('entryId').getAllKeys(entryId);
+  keys.onsuccess = () => {
+    for (const key of keys.result) {
+      attachments.delete(key);
+      tx.objectStore(ATTACHMENT_TOMBSTONES).put({ id: String(key), deletedAt } satisfies Tombstone);
+    }
+  };
+}
+
 export class Database {
   private constructor(private readonly db: IDBDatabase) {}
 
@@ -63,6 +78,11 @@ export class Database {
         // Version 2: tombstones of deleted entries (sync). Existing data is untouched.
         if (event.oldVersion < 2) {
           db.createObjectStore(TOMBSTONES, { keyPath: 'id' });
+        }
+        // Version 3: attachments (by entry) and their tombstones. Existing data is untouched.
+        if (event.oldVersion < 3) {
+          db.createObjectStore(ATTACHMENTS, { keyPath: 'id' }).createIndex('entryId', 'entryId');
+          db.createObjectStore(ATTACHMENT_TOMBSTONES, { keyPath: 'id' });
         }
       };
       req.onsuccess = () => resolve(new Database(req.result));
@@ -87,16 +107,49 @@ export class Database {
     await done(tx);
   }
 
-  /** Deletes an entry and leaves a tombstone in the same transaction. */
+  /** Deletes an entry and its attachments, leaving tombstones, in one transaction. */
   async deleteEntry(id: string, deletedAt: string = nowISO()): Promise<void> {
-    const tx = this.db.transaction([ENTRIES, TOMBSTONES], 'readwrite');
+    const tx = this.db.transaction([ENTRIES, TOMBSTONES, ATTACHMENTS, ATTACHMENT_TOMBSTONES], 'readwrite');
     tx.objectStore(ENTRIES).delete(id);
     tx.objectStore(TOMBSTONES).put({ id, deletedAt } satisfies Tombstone);
+    deleteAttachmentsOf(tx, id, deletedAt);
     await done(tx);
   }
 
   allTombstones(): Promise<Tombstone[]> {
     return request(this.db.transaction(TOMBSTONES).objectStore(TOMBSTONES).getAll());
+  }
+
+  // MARK: Attachments
+
+  /** Saves an attachment (attachments are not edited; a new file gets a new id). */
+  async putAttachment(attachment: Attachment): Promise<void> {
+    const tx = this.db.transaction(ATTACHMENTS, 'readwrite');
+    tx.objectStore(ATTACHMENTS).put(attachment);
+    await done(tx);
+  }
+
+  getAttachment(id: string): Promise<Attachment | undefined> {
+    return request(this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).get(id));
+  }
+
+  /** The attachments of one entry, oldest first. */
+  async attachmentsOf(entryId: string): Promise<Attachment[]> {
+    const index = this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).index('entryId');
+    const list = await request<Attachment[]>(index.getAll(entryId));
+    return list.sort((a, b) => a.created.localeCompare(b.created));
+  }
+
+  /** Deletes one attachment and leaves a tombstone in the same transaction. */
+  async deleteAttachment(id: string, deletedAt: string = nowISO()): Promise<void> {
+    const tx = this.db.transaction([ATTACHMENTS, ATTACHMENT_TOMBSTONES], 'readwrite');
+    tx.objectStore(ATTACHMENTS).delete(id);
+    tx.objectStore(ATTACHMENT_TOMBSTONES).put({ id, deletedAt } satisfies Tombstone);
+    await done(tx);
+  }
+
+  allAttachmentTombstones(): Promise<Tombstone[]> {
+    return request(this.db.transaction(ATTACHMENT_TOMBSTONES).objectStore(ATTACHMENT_TOMBSTONES).getAll());
   }
 
   allSessions(): Promise<TrainingSession[]> {
@@ -144,7 +197,10 @@ export class Database {
    * running must not be overwritten by the older cloud version.
    */
   async applySyncItems(items: SyncItem[]): Promise<void> {
-    const tx = this.db.transaction([ENTRIES, SESSIONS, TOMBSTONES], 'readwrite');
+    const tx = this.db.transaction(
+      [ENTRIES, SESSIONS, TOMBSTONES, ATTACHMENTS, ATTACHMENT_TOMBSTONES],
+      'readwrite',
+    );
     const entries = tx.objectStore(ENTRIES);
     const sessions = tx.objectStore(SESSIONS);
     const tombstones = tx.objectStore(TOMBSTONES);
@@ -173,6 +229,7 @@ export class Database {
         } else {
           entries.delete(id);
           tombstones.put({ id, deletedAt: item.deletedAt } satisfies Tombstone);
+          deleteAttachmentsOf(tx, id, item.deletedAt);
         }
       };
     }
