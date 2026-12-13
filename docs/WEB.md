@@ -26,7 +26,8 @@ only delivers static files, every entry stays in the browser storage of the devi
 
 Not (yet) in the web app: app lock (Face ID is not available to web apps – a PIN that encrypts the
 entries is the planned replacement), reminders (web apps cannot schedule local notifications; an
-iOS Shortcuts automation that opens Samino at a set time works instead), images, iCloud sync.
+iOS Shortcuts automation that opens Samino at a set time works instead), attachments (planned,
+see ROADMAP "Web app – attachments"), iCloud sync.
 
 ## Where the data lives – read this before real use
 

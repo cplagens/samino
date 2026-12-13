@@ -78,6 +78,21 @@ real entries in a TestFlight build), then the mental-health routines, then syste
 - [ ] W.4 Device list, remove device with key rotation, recovery code sheet (save/print)
 - [ ] W.5 Privacy note, README and CSP updated for opt-in sync
 
+## Web app – attachments
+
+Any file can be attached to a note; shown as a strip below the text (images as thumbnails, other
+files as name + size). Encrypted in backup and sync like the entries.
+
+- [ ] W.A1 Data: `Attachment` model (id, entryId, name, type, size, created; blob + image
+  thumbnail), IndexedDB v3 `attachments` store with upgrade test; photos shrunk to ~2000 px and
+  re-encoded (removes location and other metadata); size limit per file; deleting an entry
+  deletes its attachments (with tombstones)
+- [ ] W.A2 UI: add from files, camera, paste; strip in editor and detail view; image viewer;
+  other files open via the share sheet ("open with") or download; delete behind a confirmation;
+  storage use in Settings
+- [ ] W.A3 Backup format with attachments (old backups stay readable, restore merges) and export
+- [ ] W.A4 Sync: attachments as immutable sealed files `attachments/<id>` + tombstones (after W.2)
+
 ## Phase 6 – Release
 
 - [ ] 6.1 Accessibility audit (VoiceOver, Dynamic Type, contrast)
