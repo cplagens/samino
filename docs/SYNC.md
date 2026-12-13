@@ -116,6 +116,27 @@ Apple Developer Program; for now, the backup file in iCloud Drive (manual) stays
 - **Rule and text changes:** README ("everything stays on the device"), privacy note and the
   project rules must describe sync honestly before release.
 
+## Post-quantum plan
+
+Entries and backups use only symmetric crypto (AES-GCM-256, HKDF, AES-KW, PBKDF2) and stay safe
+against quantum computers. Two parts of the key handling do not:
+
+- **Device wrapping** uses ECDH P-256. A future quantum computer could break it, and wrapped keys
+  stored in the cloud today could be unwrapped later ("harvest now, decrypt later").
+- **Recovery secret** has 128 bits, about 64 bits of security against Grover search.
+
+Plan:
+1. **Hybrid device wrapping:** each device also gets an ML-KEM-768 key pair. The wrapping key is
+   `HKDF(ECDH shared secret ‖ ML-KEM shared secret)`: safe as long as either one holds. Web Crypto
+   does not offer ML-KEM in all browsers yet; until it does, a small audited implementation is
+   vendored (needs approval, as the runtime dependency rule is Svelte only).
+2. **Recovery secret 256 bits** (longer code, or code plus file/QR).
+3. **Key format version** in each `keys/*` file: v1 = ECDH only, v2 = hybrid. v1 stays readable;
+   an approving device re-wraps v1 entries as v2. Migration tests are required.
+
+Alternative without a new dependency: approve devices only through a secret shared by QR code
+(HKDF → AES-KW), with no public-key step.
+
 ## Phases
 
 1. Sync engine without network: encryption format, merge, key wrapping, pairing math – with tests

@@ -19,6 +19,9 @@ Plan for the web app ([`web/`](../web)). Each step is sized for one working sess
 - [ ] W.3 Google Drive adapter (`appDataFolder`)
 - [ ] W.4 Device list, remove device with key rotation, recovery code sheet (save/print)
 - [ ] W.5 Privacy note, README and CSP updated for opt-in sync
+- [ ] W.6 Post-quantum key wrapping (design: [SYNC.md](SYNC.md#post-quantum-plan)): hybrid
+  ML-KEM-768 + ECDH P-256 for device wrappings, 256-bit recovery secret, versioned key format
+  (old wrappings stay readable, re-wrapped on next approval)
 
 ## Web app – attachments
 
