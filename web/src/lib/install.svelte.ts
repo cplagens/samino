@@ -37,6 +37,9 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+/** Chromium only: lists installed apps the manifest names in `related_applications`. */
+type RelatedAppsNavigator = Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+
 class InstallState {
   prompt = $state<InstallPromptEvent | null>(null);
   installed = $state(false);
@@ -46,11 +49,33 @@ class InstallState {
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault(); // show our own button instead of the browser's mini bar
       this.prompt = event as InstallPromptEvent;
+      this.installed = false; // the browser offers to install, so it is not installed (any more)
     });
     window.addEventListener('appinstalled', () => {
       this.prompt = null;
       this.installed = true;
     });
+    // The tab often stays open while the app is installed and later removed from the Home Screen
+    // again: look again whenever the tab comes back, so the hint does not stay hidden.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void this.refresh();
+    });
+    void this.refresh();
+  }
+
+  /** Re-checks whether the app is installed. Without a way to ask, an earlier "installed" is
+   *  forgotten: showing the hint once too often is better than never again. */
+  async refresh(): Promise<void> {
+    const nav = navigator as RelatedAppsNavigator;
+    if (nav.getInstalledRelatedApps) {
+      try {
+        this.installed = (await nav.getInstalledRelatedApps()).length > 0;
+        return;
+      } catch {
+        // fall through
+      }
+    }
+    if (document.visibilityState === 'visible' && this.installed && !this.prompt) this.installed = false;
   }
 
   async install(): Promise<void> {
