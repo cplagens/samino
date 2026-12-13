@@ -2,6 +2,7 @@
   import Header from '../components/Header.svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../lib/i18n';
+  import { update } from '../lib/update.svelte';
 
   /** Voluntary tip; opens PayPal outside the app (no network call from Samino itself). */
   const PAYPAL_URL = 'https://paypal.me/ChristianPlagens';
@@ -49,8 +50,22 @@
 <section class="group">
   <div class="cell">
     <span>{t('Version')}</span>
-    <span class="value">{__APP_VERSION__}</span>
+    <span class="value">{__APP_VERSION__} ({__APP_BUILD__})</span>
   </div>
+  <button class="cell plain check" onclick={() => update.checkNow()} disabled={update.check === 'checking'}>
+    <span class="accent-text">{t('Check for updates')}</span>
+    <span class="value" aria-live="polite">
+      {#if update.check === 'checking'}
+        {t('Checking …')}
+      {:else if update.check === 'upToDate'}
+        {t('Up to date')}
+      {:else if update.check === 'found'}
+        {t('New version is loading …')}
+      {:else if update.check === 'failed'}
+        {t('Not possible right now')}
+      {/if}
+    </span>
+  </button>
 </section>
 <p class="footer-note">
   {t('Samino is a journal, not a medical product. It does not replace therapy or medical advice.')}
@@ -73,6 +88,14 @@
   .secondary {
     font-size: 13px;
     color: var(--secondary);
+  }
+  .check {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+  }
+  .accent-text {
+    color: var(--accent);
   }
   .value {
     margin-left: auto;

@@ -26,11 +26,11 @@
         <span>{t('Back')}</span>
       </button>
     {:else}
-      <img class="logo" src="./icons/icon.svg" alt="Samino" width="28" height="28" />
+      <span></span>
     {/if}
     {#if !large}
       <h1 class="inline-title">
-        {#if back}<img class="logo small" src="./icons/icon.svg" alt="" width="20" height="20" />{/if}
+        <img class="logo small" src="./icons/icon.svg" alt="" width="20" height="20" />
         {title}
       </h1>
     {:else}
@@ -41,7 +41,10 @@
     </div>
   </div>
   {#if large}
-    <h1 class="large-title">{title}</h1>
+    <h1 class="large-title">
+      <img class="logo" src="./icons/icon.svg" alt="" width="30" height="30" />
+      {title}
+    </h1>
   {/if}
 </header>
 
@@ -72,10 +75,9 @@
     gap: 2px;
     margin-left: -6px;
   }
-  /* The app logo, small: at the left on main screens, beside the title on sub-screens. */
+  /* The app logo, small, always left of the screen title. */
   .logo {
-    justify-self: start;
-    display: block;
+    flex: none;
     border-radius: 7px;
   }
   .logo.small {
@@ -99,6 +101,9 @@
     gap: 4px;
   }
   .large-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-size: 34px;
     font-weight: 700;
     margin: 2px 4px 4px;

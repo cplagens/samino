@@ -125,6 +125,11 @@ export const de: Record<string, string> = {
   // Settings, storage, install
   About: 'Über Samino',
   Version: 'Version',
+  'Check for updates': 'Nach Updates suchen',
+  'Checking …': 'Wird geprüft …',
+  'Up to date': 'Aktuell',
+  'New version is loading …': 'Neue Version wird geladen …',
+  'Not possible right now': 'Gerade nicht möglich',
   'Samino is a private journal for your mind: free notes, a morning and an evening check-in, and short trainings for safety and resilience.':
     'Samino ist ein privates Tagebuch für deinen Kopf: freie Notizen, ein Morgen- und ein Abend-Check-in und kurze Trainings für Sicherheit und Widerstandskraft.',
   'Your entries stay on this device. No account, no tracking, no ads. Save a backup now and then in Settings, so nothing gets lost.':

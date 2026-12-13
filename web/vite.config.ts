@@ -71,6 +71,8 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: strin
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    // Short commit id of the build (set by GitHub Actions), so the Help tab shows which build runs.
+    __APP_BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
   // Relative paths: the app works at any address (e.g. https://user.github.io/samino/).
   base: './',
