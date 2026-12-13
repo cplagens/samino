@@ -119,9 +119,12 @@ describe('recovery code', () => {
   });
 
   it('rejects typos and wrong lengths', async () => {
-    const { code } = await createRecoveryCode();
-    const i = code.search(/[A-Z2-9]/);
-    const typo = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1);
+    // A fixed code, so the typo below never hits the 1-in-256 chance of a matching check byte.
+    const secret = new Uint8Array(16).fill(7);
+    const check = new Uint8Array(await crypto.subtle.digest('SHA-256', secret))[0];
+    const code = base32Encode(new Uint8Array([...secret, check]));
+    expect(await parseRecoveryCode(code)).toEqual(secret);
+    const typo = (code[0] === 'A' ? 'B' : 'A') + code.slice(1);
     await expectCode(parseRecoveryCode(typo), 'invalidRecoveryCode');
     await expectCode(parseRecoveryCode(code.slice(0, -1)), 'invalidRecoveryCode');
     await expectCode(parseRecoveryCode(code.slice(0, -1) + 'U'), 'invalidRecoveryCode');
@@ -142,7 +145,10 @@ describe('envelope', () => {
     await expectCode(open(key, 'j1', 'entries/b', text), 'invalidFile');
     await expectCode(open(key, 'j2', 'entries/a', text), 'invalidFile');
     await expectCode(open(await createJournalKey(), 'j1', 'entries/a', text), 'invalidFile');
-    await expectCode(open(key, 'j1', 'entries/a', text.replace(/"data":"./, '"data":"A')), 'invalidFile');
+    // Change one character of the ciphertext (always to a different one).
+    const tampered = text.replace(/"data":"(.)/, (_, c: string) => `"data":"${c === 'A' ? 'B' : 'A'}`);
+    expect(tampered).not.toBe(text);
+    await expectCode(open(key, 'j1', 'entries/a', tampered), 'invalidFile');
   });
 
   it('pads to blocks so short entries look alike', async () => {
