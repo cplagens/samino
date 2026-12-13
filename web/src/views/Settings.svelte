@@ -7,6 +7,9 @@
   import { journalToMarkdown } from '../lib/export';
   import { t } from '../lib/i18n';
   import { dateStamp, isStandalone, shareOrDownload } from '../lib/platform';
+  import { syncConfig } from '../lib/sync/provider';
+
+  const syncOffered = syncConfig() !== null;
 
   const days = $derived(app.daysSinceBackup());
   const backupLabel = $derived(
@@ -44,6 +47,20 @@
     <span>{t('Export as text')}</span>
   </button>
 </section>
+
+{#if syncOffered}
+  <h2 class="group-title">{t('Sync')}</h2>
+  <section class="group">
+    <a class="cell" href="#/sync">
+      <span class="accent"><Icon name="cloud" /></span>
+      <span class="text">
+        <span>{t('Sync with OneDrive')}</span>
+        <span class="secondary">{app.syncJoined ? t('On') : t('Off')}</span>
+      </span>
+      <span class="chevron"><Icon name="chevron" size={18} /></span>
+    </a>
+  </section>
+{/if}
 
 <h2 class="group-title">{t('Storage')}</h2>
 <section class="group">

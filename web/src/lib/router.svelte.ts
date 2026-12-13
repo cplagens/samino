@@ -13,6 +13,7 @@ export type Route =
   | { name: 'search' }
   | { name: 'settings' }
   | { name: 'backup' }
+  | { name: 'sync' }
   | { name: 'help' }
   | { name: 'crisis' };
 
@@ -38,6 +39,8 @@ export function parseRoute(hash: string): Route {
       return { name: 'settings' };
     case 'backup':
       return { name: 'backup' };
+    case 'sync':
+      return { name: 'sync' };
     case 'help':
       return { name: 'help' };
     case 'crisis':

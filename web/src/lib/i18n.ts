@@ -221,6 +221,90 @@ export const de: Record<string, string> = {
   'Something went wrong: {message}': 'Etwas ist schiefgelaufen: {message}',
   'The text export is not encrypted. Anyone who gets the file can read it.':
     'Der Text-Export ist nicht verschlüsselt. Wer die Datei bekommt, kann sie lesen.',
+  'Sync':
+    'Synchronisieren',
+  'Sync with OneDrive':
+    'Mit OneDrive synchronisieren',
+  'On':
+    'An',
+  'Off':
+    'Aus',
+  'This recovery code is incomplete or has a typo.':
+    'Dieser Wiederherstellungscode ist unvollständig oder hat einen Tippfehler.',
+  'This recovery code does not belong to the journal in your OneDrive.':
+    'Dieser Wiederherstellungscode gehört nicht zum Tagebuch in deinem OneDrive.',
+  'The sync files in your OneDrive could not be read.':
+    'Die Sync-Dateien in deinem OneDrive konnten nicht gelesen werden.',
+  'No connection. Please try again later.':
+    'Keine Verbindung. Bitte versuch es später noch einmal.',
+  'Please sign in again.':
+    'Bitte melde dich erneut an.',
+  'Sign-in was cancelled.':
+    'Die Anmeldung wurde abgebrochen.',
+  'Sign-in did not work. Please try again.':
+    'Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.',
+  'Not synced: no connection. Samino tries again later.':
+    'Nicht synchronisiert: keine Verbindung. Samino versucht es später erneut.',
+  'Not synced: please sign in again.':
+    'Nicht synchronisiert: Bitte melde dich erneut an.',
+  'Not synced: something went wrong. Samino tries again later.':
+    'Nicht synchronisiert: Etwas ist schiefgelaufen. Samino versucht es später erneut.',
+  'Sync will stop on this device. Your entries stay here and in your OneDrive.':
+    'Die Synchronisierung endet auf diesem Gerät. Deine Einträge bleiben hier und in deinem OneDrive.',
+  'Turn off sync':
+    'Synchronisierung ausschalten',
+  'Samino will no longer be able to reach your OneDrive from this device.':
+    'Samino kann dann von diesem Gerät aus nicht mehr auf dein OneDrive zugreifen.',
+  'Sign out':
+    'Abmelden',
+  'Sync is not available in this version.':
+    'Synchronisierung ist in dieser Version nicht verfügbar.',
+  'Your recovery code':
+    'Dein Wiederherstellungscode',
+  'With this code you can open your journal on a new device, even if you lose this one. Write it down and keep it safe. Samino cannot show it again.':
+    'Mit diesem Code kannst du dein Tagebuch auf einem neuen Gerät öffnen, auch wenn du dieses verlierst. Schreib ihn auf und bewahre ihn sicher auf. Samino kann ihn nicht noch einmal anzeigen.',
+  'Recovery code':
+    'Wiederherstellungscode',
+  'To check, type the last group of the code':
+    'Zur Kontrolle: Tippe die letzte Gruppe des Codes ein',
+  'I wrote it down':
+    'Ich habe ihn aufgeschrieben',
+  'Keep your journal on several devices. Entries are encrypted on this device before they go to your OneDrive; Microsoft cannot read them. Samino only sees its own app folder.':
+    'Nutze dein Tagebuch auf mehreren Geräten. Einträge werden auf diesem Gerät verschlüsselt, bevor sie in dein OneDrive gehen; Microsoft kann sie nicht lesen. Samino sieht nur seinen eigenen App-Ordner.',
+  'Sync is on, but this device is signed out. Sign in again to keep syncing.':
+    'Die Synchronisierung ist an, aber dieses Gerät ist abgemeldet. Melde dich erneut an, damit es weiter synchronisiert.',
+  'Sign in with Microsoft':
+    'Mit Microsoft anmelden',
+  'Sync is on':
+    'Synchronisierung ist an',
+  'Syncing…':
+    'Synchronisiere …',
+  'Last synced: {time}':
+    'Zuletzt synchronisiert: {time}',
+  'Not synced yet':
+    'Noch nicht synchronisiert',
+  'Sync now':
+    'Jetzt synchronisieren',
+  'Looking for your journal in OneDrive…':
+    'Suche dein Tagebuch in OneDrive …',
+  'Try again':
+    'Noch einmal versuchen',
+  'Name of this device':
+    'Name dieses Geräts',
+  'Your other devices show this name.':
+    'Deine anderen Geräte zeigen diesen Namen an.',
+  'Your OneDrive already holds a Samino journal. Enter its recovery code to open it on this device.':
+    'In deinem OneDrive liegt schon ein Samino-Tagebuch. Gib seinen Wiederherstellungscode ein, um es auf diesem Gerät zu öffnen.',
+  'Opening…':
+    'Öffne …',
+  'Open journal':
+    'Tagebuch öffnen',
+  'Setting up…':
+    'Richte ein …',
+  'Turn on sync':
+    'Synchronisierung einschalten',
+  'Turn off sync on this device':
+    'Synchronisierung auf diesem Gerät ausschalten',
 };
 
 let lang: Lang = typeof navigator === 'undefined' ? 'en' : detectLang();

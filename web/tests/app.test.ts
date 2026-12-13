@@ -1,10 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../src/lib/app.svelte';
 import { Database } from '../src/lib/db';
 import { createEntry } from '../src/lib/model';
 import { createJournal } from '../src/lib/sync/engine';
-import { createDeviceKeys } from '../src/lib/sync/keys';
+import { createDeviceKeys, SyncError } from '../src/lib/sync/keys';
+import { CloudError } from '../src/lib/sync/onedrive';
 import type { OAuthConfig } from '../src/lib/sync/oauth';
 import { MemoryCloud } from './memory-cloud';
 
@@ -55,6 +56,80 @@ describe('AppState sync', () => {
     const first = app.syncNow(cloud);
     expect(await app.syncNow(cloud)).toBeNull();
     expect(await first).not.toBeNull();
+  });
+});
+
+describe('AppState sync setup', () => {
+  it('creates a journal on the first device and joins with the recovery code on the second', async () => {
+    const cloud = new MemoryCloud();
+    const a = await device('a');
+    expect(await a.app.connectCloud(cloud)).toBe('none');
+    const code = await a.app.createSyncJournal(cloud, 'Phone');
+    expect(a.app.syncJoined).toBe(true);
+    await a.app.saveEntry(createEntry({ body: 'Ein ruhiger Morgen.' }));
+    expect(await a.app.syncQuietly(cloud)).toBe(true);
+    expect(a.app.lastSyncAt).not.toBeNull();
+
+    const b = await device('b');
+    expect(await b.app.connectCloud(cloud)).toBe('locked');
+    await expect(b.app.joinSyncJournal(cloud, 'Laptop', 'AAAA-BBBB')).rejects.toBeInstanceOf(SyncError);
+    expect(b.app.syncJoined).toBe(false);
+    await b.app.joinSyncJournal(cloud, 'Laptop', code.toLowerCase());
+    expect(b.app.syncJoined).toBe(true);
+    await b.app.syncQuietly(cloud);
+    expect(b.app.entries.map((e) => e.body)).toEqual(['Ein ruhiger Morgen.']);
+  });
+
+  it('turns sync off without touching entries and joins again with its own key', async () => {
+    const cloud = new MemoryCloud();
+    const { app, db } = await device('a');
+    await app.createSyncJournal(cloud, 'Phone');
+    await app.saveEntry(createEntry({ body: 'Bleibt hier.' }));
+    await app.syncQuietly(cloud);
+
+    await app.leaveSync();
+    expect(app.syncJoined).toBe(false);
+    expect(app.lastSyncAt).toBeNull();
+    expect(await db.getJournal()).toBeUndefined();
+    expect(app.entries).toHaveLength(1);
+
+    const reopened = new AppState();
+    await reopened.init(db);
+    expect(reopened.syncJoined).toBe(false);
+    expect(await reopened.connectCloud(cloud)).toBe('joined');
+    expect(reopened.syncJoined).toBe(true);
+  });
+
+  it('reports sync problems instead of throwing', async () => {
+    const cloud = new MemoryCloud();
+    const { app } = await device('a');
+    await app.createSyncJournal(cloud, 'Phone');
+    const broken = (error: Error): MemoryCloud => Object.assign(Object.create(cloud), { list: () => Promise.reject(error) });
+    expect(await app.syncQuietly(broken(new CloudError(0)))).toBe(false);
+    expect(app.syncProblem).toBe('offline');
+    expect(await app.syncQuietly(broken(new CloudError(401)))).toBe(false);
+    expect(app.syncProblem).toBe('signIn');
+    expect(await app.syncQuietly(cloud)).toBe(true);
+    expect(app.syncProblem).toBeNull();
+  });
+
+  it('syncs in the background after changes, one round for a burst', async () => {
+    const cloud = new MemoryCloud();
+    const { app } = await device('a');
+    const provider = vi.fn(async () => cloud);
+    app.syncProvider = provider;
+    app.syncDelay = 20;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+    await app.saveEntry(createEntry({ body: 'Noch nicht verbunden.' }));
+    await settle();
+    expect(provider).not.toHaveBeenCalled(); // not joined yet
+
+    await app.createSyncJournal(cloud, 'Phone');
+    await app.saveEntry(createEntry({ body: 'Eins' }));
+    await app.saveEntry(createEntry({ body: 'Zwei' }));
+    await settle();
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(app.lastSyncAt).not.toBeNull();
   });
 });
 

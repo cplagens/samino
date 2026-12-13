@@ -26,23 +26,25 @@ browser on iPhone, iPad, Android and desktop, with no App Store, no account and 
 sees your entries: the page is only delivered by GitHub Pages, everything you write is stored in
 the browser on your own device. After the first visit it also works offline.
 
-**Install on iPhone or iPad**
+**Install**
 
-1. Open the link above in **Safari**.
-2. Tap *Share* and then *Add to Home Screen*.
-3. From now on, open Samino only from that icon. In a normal Safari tab, Safari may delete the
-   data of a website after 7 days without use; an app on the Home Screen keeps it.
+Samino shows the right steps for your browser. In short:
+
+- **iPhone / iPad:** open the link in **Safari**, tap *Share* → *Add to Home Screen*, and from then
+  on open Samino only from that icon. In a normal Safari tab, Safari may delete a website's data
+  after 7 days without use; an app on the Home Screen keeps it.
+- **Android:** open the link in Chrome, tap the menu → *Install app* (or *Add to Home screen*).
+- **Windows, macOS, Linux:** open the link in Chrome or Edge and choose *Install* in the address
+  bar. Safari on the Mac: *File* → *Add to Dock*. Firefox on the computer cannot install web
+  apps – there, Samino runs in a normal tab and backups matter even more.
 
 **Keep your entries safe**
 
-- Your entries exist only on this one device. Removing the icon from the Home Screen or clearing
-  the website data deletes them.
+- Your entries exist only on the device where you wrote them. Uninstalling Samino (e.g. removing
+  the icon from the Home Screen) or clearing the website data deletes them.
 - Save an encrypted backup now and then (*Settings → Backup*) and keep the file somewhere safe,
-  e.g. in iCloud Drive. A backup can be restored on any device; it merges, nothing is overwritten.
-
-**Android and Windows** work too: open the link in Chrome or Edge and choose *Install* (Samino
-shows the right steps for your browser). Firefox on the computer cannot install web apps – there,
-Samino runs in a normal tab and backups matter even more.
+  e.g. in your cloud drive. A backup can be restored on any device; it merges, nothing is
+  overwritten.
 
 Not (yet) in the web app: app lock, reminders, attachments.
 

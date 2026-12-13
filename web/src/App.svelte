@@ -7,7 +7,8 @@
   import { checkInTemplate, TRAININGS } from './lib/content';
   import { detectLang, setLang, t } from './lib/i18n';
   import { router } from './lib/router.svelte';
-  import { isSignInRedirect, oneDriveConfig } from './lib/sync/oauth';
+  import { isSignInRedirect } from './lib/sync/oauth';
+  import { syncConfig } from './lib/sync/provider';
   import { update } from './lib/update.svelte';
   import Backup from './views/Backup.svelte';
   import CheckIn from './views/CheckIn.svelte';
@@ -18,6 +19,7 @@
   import Journal from './views/Journal.svelte';
   import Search from './views/Search.svelte';
   import Settings from './views/Settings.svelte';
+  import Sync from './views/Sync.svelte';
   import Today from './views/Today.svelte';
   import TrainingDetail from './views/TrainingDetail.svelte';
   import Trainings from './views/Trainings.svelte';
@@ -34,16 +36,26 @@
     const here = new URL(location.href);
     const signInRedirect = isSignInRedirect(here);
     if (signInRedirect) history.replaceState(history.state, '', here.pathname + here.hash);
-    app.init().then(() => {
-      const config = oneDriveConfig(new URL(import.meta.env.BASE_URL, location.origin).href);
-      if (signInRedirect && config && app.status === 'ready') app.completeCloudSignIn(config, here);
+    const config = syncConfig();
+    app.init().then(async () => {
+      if (!config || app.status !== 'ready') return;
+      app.syncProvider = () => app.providerCloud(config);
+      if (signInRedirect) await app.completeCloudSignIn(config, here);
+      app.requestSync(0);
     });
-    const onVisibility = () => (covered = document.visibilityState === 'hidden');
+    const onVisibility = () => {
+      covered = document.visibilityState === 'hidden';
+      // Back in the foreground: pick up what other devices wrote meanwhile.
+      if (!covered) app.requestSync(0);
+    };
+    const onOnline = () => app.requestSync(0);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onVisibility);
+    window.addEventListener('online', onOnline);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onVisibility);
+      window.removeEventListener('online', onOnline);
     };
   });
 
@@ -98,6 +110,8 @@
         <Settings />
       {:else if route.name === 'backup'}
         <Backup />
+      {:else if route.name === 'sync'}
+        <Sync />
       {:else if route.name === 'help'}
         <Help />
       {:else if route.name === 'crisis'}
