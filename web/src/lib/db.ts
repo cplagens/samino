@@ -1,14 +1,29 @@
 // IndexedDB storage. Everything lives on this device, in the browser storage of the app's address
 // (origin). Schema changes get a new DB_VERSION and an upgrade step – never a reset.
 
-import type { JournalEntry, TrainingSession } from './model';
+import { nowISO, type JournalEntry, type TrainingSession } from './model';
+import type { JournalSession, LocalStore, SyncState } from './sync/engine';
+import type { DeviceKeys } from './sync/keys';
+import type { SyncItem } from './sync/merge';
 
 export const DB_NAME = 'samino';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 const ENTRIES = 'entries';
 const SESSIONS = 'trainingSessions';
+const TOMBSTONES = 'tombstones';
 const META = 'meta';
+
+/** A deleted entry, kept so that sync can pass the delete on to the other devices. */
+export interface Tombstone {
+  id: string;
+  deletedAt: string;
+}
+
+// Meta keys of the sync set-up (no diary content; the keys are CryptoKeys, stored as such).
+const DEVICE_KEYS = 'syncDeviceKeys';
+const JOURNAL = 'syncJournal';
+const SYNC_STATE = 'syncState';
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -41,6 +56,10 @@ export class Database {
           sessions.createIndex('trainingId', 'trainingId');
           db.createObjectStore(META, { keyPath: 'key' });
         }
+        // Version 2: tombstones of deleted entries (sync). Existing data is untouched.
+        if (event.oldVersion < 2) {
+          db.createObjectStore(TOMBSTONES, { keyPath: 'id' });
+        }
       };
       req.onsuccess = () => resolve(new Database(req.result));
       req.onerror = () => reject(req.error);
@@ -56,16 +75,24 @@ export class Database {
     return request(this.db.transaction(ENTRIES).objectStore(ENTRIES).getAll());
   }
 
+  /** Saves an entry; an entry that exists again is no longer deleted (its tombstone goes). */
   async putEntry(entry: JournalEntry): Promise<void> {
-    const tx = this.db.transaction(ENTRIES, 'readwrite');
+    const tx = this.db.transaction([ENTRIES, TOMBSTONES], 'readwrite');
     tx.objectStore(ENTRIES).put(entry);
+    tx.objectStore(TOMBSTONES).delete(entry.id);
     await done(tx);
   }
 
-  async deleteEntry(id: string): Promise<void> {
-    const tx = this.db.transaction(ENTRIES, 'readwrite');
+  /** Deletes an entry and leaves a tombstone in the same transaction. */
+  async deleteEntry(id: string, deletedAt: string = nowISO()): Promise<void> {
+    const tx = this.db.transaction([ENTRIES, TOMBSTONES], 'readwrite');
     tx.objectStore(ENTRIES).delete(id);
+    tx.objectStore(TOMBSTONES).put({ id, deletedAt } satisfies Tombstone);
     await done(tx);
+  }
+
+  allTombstones(): Promise<Tombstone[]> {
+    return request(this.db.transaction(TOMBSTONES).objectStore(TOMBSTONES).getAll());
   }
 
   allSessions(): Promise<TrainingSession[]> {
@@ -85,6 +112,85 @@ export class Database {
     const sessionStore = tx.objectStore(SESSIONS);
     for (const entry of entries) entryStore.put(entry);
     for (const session of sessions) sessionStore.put(session);
+    await done(tx);
+  }
+
+  // MARK: Sync
+
+  /** This device's data as sync items: entries, training sessions and tombstones. */
+  async syncItems(): Promise<SyncItem[]> {
+    const tx = this.db.transaction([ENTRIES, SESSIONS, TOMBSTONES]);
+    const [entries, sessions, tombstones] = await Promise.all([
+      request<JournalEntry[]>(tx.objectStore(ENTRIES).getAll()),
+      request<TrainingSession[]>(tx.objectStore(SESSIONS).getAll()),
+      request<Tombstone[]>(tx.objectStore(TOMBSTONES).getAll()),
+    ]);
+    const entryIds = new Set(entries.map((e) => e.id));
+    return [
+      ...entries.map((entry): SyncItem => ({ kind: 'entry', entry })),
+      ...sessions.map((session): SyncItem => ({ kind: 'session', session })),
+      // putEntry removes the tombstone, so both exist only if older data was written around it.
+      ...tombstones.filter((t) => !entryIds.has(t.id)).map((t): SyncItem => ({ kind: 'tombstone', ...t })),
+    ];
+  }
+
+  /** Writes items the sync decided are newer, in one transaction (all or nothing). */
+  async applySyncItems(items: SyncItem[]): Promise<void> {
+    const tx = this.db.transaction([ENTRIES, SESSIONS, TOMBSTONES], 'readwrite');
+    const entries = tx.objectStore(ENTRIES);
+    const tombstones = tx.objectStore(TOMBSTONES);
+    for (const item of items) {
+      switch (item.kind) {
+        case 'entry':
+          entries.put(item.entry);
+          tombstones.delete(item.entry.id);
+          break;
+        case 'session':
+          tx.objectStore(SESSIONS).put(item.session);
+          break;
+        case 'tombstone':
+          entries.delete(item.id);
+          tombstones.put({ id: item.id, deletedAt: item.deletedAt } satisfies Tombstone);
+          break;
+      }
+    }
+    await done(tx);
+  }
+
+  /** The `LocalStore` the sync engine works on. */
+  get localStore(): LocalStore {
+    return { items: () => this.syncItems(), apply: (items) => this.applySyncItems(items) };
+  }
+
+  getDeviceKeys(): Promise<DeviceKeys | undefined> {
+    return this.getMeta<DeviceKeys>(DEVICE_KEYS);
+  }
+
+  setDeviceKeys(keys: DeviceKeys): Promise<void> {
+    return this.setMeta(DEVICE_KEYS, keys);
+  }
+
+  getJournal(): Promise<JournalSession | undefined> {
+    return this.getMeta<JournalSession>(JOURNAL);
+  }
+
+  setJournal(journal: JournalSession): Promise<void> {
+    return this.setMeta(JOURNAL, journal);
+  }
+
+  getSyncState(): Promise<SyncState | undefined> {
+    return this.getMeta<SyncState>(SYNC_STATE);
+  }
+
+  setSyncState(state: SyncState): Promise<void> {
+    return this.setMeta(SYNC_STATE, state);
+  }
+
+  /** Leaves sync on this device: forgets journal key and sync state, keeps all diary data. */
+  async forgetJournal(): Promise<void> {
+    const tx = this.db.transaction(META, 'readwrite');
+    tx.objectStore(META).delete(JOURNAL);
+    tx.objectStore(META).delete(SYNC_STATE);
     await done(tx);
   }
 
