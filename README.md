@@ -17,6 +17,12 @@ number or a crisis line (in Germany: TelefonSeelsorge 0800 111 0 111).
 Xcode 27, iOS 26 SDK. Open `Samino.xcodeproj`, choose your team under *Signing & Capabilities*,
 run. `scripts/check.sh` builds and runs the tests on the simulator.
 
+## Web app
+
+The same journal as an installable web app (PWA) in [`web/`](web): runs on iPhone and iPad from the
+Home Screen without the App Store, works offline, keeps every entry on the device, encrypted backups.
+Published for free on GitHub Pages. Details, limits and setup: [docs/WEB.md](docs/WEB.md).
+
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## License

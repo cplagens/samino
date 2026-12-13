@@ -1,0 +1,215 @@
+// Development language English (like the iOS String Catalog), German complete (informal "du").
+// Keys are the English source strings. tests/i18n.test.ts fails when a string passed to t() has no German text.
+
+export type Lang = 'de' | 'en';
+
+export function detectLang(languages: readonly string[] = navigator.languages ?? [navigator.language]): Lang {
+  const first = (languages[0] ?? 'en').toLowerCase();
+  return first.startsWith('de') ? 'de' : 'en';
+}
+
+export const de: Record<string, string> = {
+  // Tabs and navigation
+  Today: 'Heute',
+  Journal: 'Tagebuch',
+  Trainings: 'Trainings',
+  Search: 'Suche',
+  Settings: 'Einstellungen',
+  Back: 'Zurück',
+  Cancel: 'Abbrechen',
+  Save: 'Sichern',
+  Delete: 'Löschen',
+  Edit: 'Bearbeiten',
+  Done: 'Erledigt',
+  Yes: 'Ja',
+  No: 'Nein',
+  Now: 'Jetzt',
+
+  // Entry kinds and moods
+  Note: 'Notiz',
+  'Morning check-in': 'Morgen-Check-in',
+  'Evening check-in': 'Abend-Check-in',
+  Training: 'Training',
+  'Very low': 'Sehr schlecht',
+  Low: 'Schlecht',
+  Okay: 'Okay',
+  Good: 'Gut',
+  'Very good': 'Sehr gut',
+  'How do I feel?': 'Wie fühle ich mich?',
+
+  // Check-ins
+  'Start the day with a moment for yourself.': 'Beginne den Tag mit einem Moment für dich.',
+  'Look back on what went well today.': 'Schau zurück auf das, was heute gut gelaufen ist.',
+  'I am safe': 'Ich bin sicher',
+  'What went well': 'Was gut gelungen ist',
+  'What can I look forward to today?': 'Worauf kann ich mich heute freuen?',
+  'What can I be grateful for?': 'Wofür kann ich dankbar sein?',
+  'Do I have enough to eat?': 'Habe ich genug zu essen?',
+  'Am I safe where I am?': 'Bin ich sicher, wo ich bin?',
+  'Do I have a place to sleep?': 'Habe ich einen Schlafplatz?',
+  'Am I free of pain?': 'Bin ich frei von Schmerzen?',
+  'What went well for me today?': 'Was ist mir heute gut gelungen?',
+  'I can be proud of myself because…': 'Ich kann stolz auf mich sein, aus folgendem Grund …',
+  'This is something I did really well:': 'Das habe ich richtig gut gemacht:',
+  'I did a great job at…': 'Das habe ich klasse gemacht:',
+  'Your answer': 'Deine Antwort',
+  'Anything else?': 'Sonst noch etwas?',
+
+  // Journal
+  'No entries yet': 'Noch keine Einträge',
+  'Write your first note or start a check-in.': 'Schreib deine erste Notiz oder starte einen Check-in.',
+  'New entry': 'Neuer Eintrag',
+  'Edit entry': 'Eintrag bearbeiten',
+  'Title (optional)': 'Titel (optional)',
+  'What is on your mind?': 'Was beschäftigt dich?',
+  Time: 'Zeitpunkt',
+  'Read aloud': 'Vorlesen',
+  'Stop reading': 'Vorlesen stoppen',
+  'Share as text': 'Als Text teilen',
+  'Delete this entry?': 'Diesen Eintrag löschen?',
+  'Entry not found': 'Eintrag nicht gefunden',
+  'Discard your changes?': 'Änderungen verwerfen?',
+  Discard: 'Verwerfen',
+
+  // Search
+  'Search entries': 'Einträge durchsuchen',
+  'Find words in notes and check-in answers.': 'Finde Wörter in Notizen und Check-in-Antworten.',
+  All: 'Alle',
+  'No results': 'Keine Treffer',
+
+  // Trainings
+  Exercises: 'Übungen',
+  'Feeling safe': 'Sicherheit',
+  'Exercises that help your body and mind notice: right now I am safe.':
+    'Übungen, die Körper und Geist spüren lassen: Gerade jetzt bin ich sicher.',
+  Resilience: 'Resilienz',
+  'Strengthen what helps you cope with difficult times.': 'Stärke, was dir durch schwierige Zeiten hilft.',
+  '5-4-3-2-1 grounding': '5-4-3-2-1-Erdung',
+  'Name 5 things you see, 4 you can touch, 3 you hear, 2 you smell and 1 you taste.':
+    'Nenne 5 Dinge, die du siehst, 4, die du berühren kannst, 3, die du hörst, 2, die du riechst, und 1, das du schmeckst.',
+  'My safe place': 'Mein sicherer Ort',
+  'Imagine a place where you feel completely safe. Describe it in as much detail as you can.':
+    'Stell dir einen Ort vor, an dem du dich vollkommen sicher fühlst. Beschreib ihn so genau wie möglich.',
+  'Basic needs check': 'Check der Grundbedürfnisse',
+  'Go through food, shelter, sleep and pain. Write down what is already taken care of today.':
+    'Geh Essen, Wohnen, Schlaf und Schmerzen durch. Schreib auf, was heute schon gesichert ist.',
+  'Three good things': 'Drei gute Dinge',
+  'Write down three things that went well today and why they happened.':
+    'Schreib drei Dinge auf, die heute gut gelaufen sind, und warum.',
+  'My strengths': 'Meine Stärken',
+  'Remember a difficult situation you got through. Which of your strengths helped you?':
+    'Erinnere dich an eine schwierige Situation, die du gemeistert hast. Welche deiner Stärken hat dir geholfen?',
+  'Box breathing': 'Box-Atmung',
+  'Breathe in for 4 seconds, hold for 4, breathe out for 4, hold for 4. Repeat for a few minutes.':
+    'Atme 4 Sekunden ein, halte 4 Sekunden, atme 4 Sekunden aus, halte 4 Sekunden. Wiederhole das ein paar Minuten lang.',
+  '{n} min': '{n} Min.',
+  'Done {n}×': '{n}× gemacht',
+  'Mark as done': 'Als erledigt markieren',
+  'Write a note': 'Notiz schreiben',
+
+  // Crisis help
+  'Help in a crisis': 'Hilfe in der Krise',
+  'If you are in danger or thinking about hurting yourself, please reach out now. You are not alone.':
+    'Wenn du in Gefahr bist oder daran denkst, dir etwas anzutun, hol dir bitte jetzt Hilfe. Du bist nicht allein.',
+  Germany: 'Deutschland',
+  Emergency: 'Notruf',
+  'Acute danger to life': 'Akute Lebensgefahr',
+  TelefonSeelsorge: 'TelefonSeelsorge',
+  'Free, anonymous, 24/7': 'Kostenlos, anonym, rund um die Uhr',
+  'Nummer gegen Kummer': 'Nummer gegen Kummer',
+  'For children and young people': 'Für Kinder und Jugendliche',
+  'Samino is a journal, not a medical product. It does not replace therapy or medical advice.':
+    'Samino ist ein Tagebuch, kein Medizinprodukt. Es ersetzt keine Therapie und keinen ärztlichen Rat.',
+
+  // Settings, storage, install
+  About: 'Über Samino',
+  Version: 'Version',
+  'Your entries stay on this device. No account, no tracking, no ads.':
+    'Deine Einträge bleiben auf diesem Gerät. Kein Konto, kein Tracking, keine Werbung.',
+  Storage: 'Speicher',
+  'Stored permanently': 'Dauerhaft gespeichert',
+  'Not marked as permanent yet': 'Noch nicht als dauerhaft markiert',
+  'Entries: {n}': 'Einträge: {n}',
+  'Add Samino to your Home Screen': 'Samino zum Home-Bildschirm hinzufügen',
+  'In Safari, tap Share and then “Add to Home Screen”. Open Samino only from that icon: in a normal browser tab, Safari may delete your entries after 7 days without use.':
+    'Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Öffne Samino danach nur noch über dieses Symbol: In einem normalen Browser-Tab kann Safari deine Einträge nach 7 Tagen ohne Nutzung löschen.',
+  'Removing the Samino icon from the Home Screen also deletes your entries. Save a backup first.':
+    'Wenn du das Samino-Symbol vom Home-Bildschirm entfernst, werden auch deine Einträge gelöscht. Erstelle vorher eine Sicherung.',
+  'Samino cannot store data in this browser. Private browsing may be turned on.':
+    'Samino kann in diesem Browser keine Daten speichern. Vielleicht ist das private Surfen aktiv.',
+  'A new version is ready.': 'Eine neue Version ist da.',
+  Reload: 'Neu laden',
+
+  // Backup
+  Backup: 'Sicherung',
+  'Save backup': 'Sicherung erstellen',
+  'Restore backup': 'Sicherung wiederherstellen',
+  'Save or restore a backup': 'Sicherung erstellen oder wiederherstellen',
+  'Export as text': 'Als Text exportieren',
+  'No backup yet': 'Noch keine Sicherung',
+  'Last backup today': 'Letzte Sicherung heute',
+  'Last backup {n} days ago': 'Letzte Sicherung vor {n} Tagen',
+  'Last backup yesterday': 'Letzte Sicherung gestern',
+  'Back up now': 'Jetzt sichern',
+  'Your entries are only stored on this device. Save a backup regularly, e.g. to iCloud Drive.':
+    'Deine Einträge liegen nur auf diesem Gerät. Sichere sie regelmäßig, z. B. in iCloud Drive.',
+  'The backup is encrypted with a passphrase. Without it, nobody can read the file – not even you, so keep it safe.':
+    'Die Sicherung wird mit einem Passwort verschlüsselt. Ohne das Passwort kann niemand die Datei lesen – auch du nicht. Bewahre es also gut auf.',
+  Passphrase: 'Passwort',
+  'Repeat passphrase': 'Passwort wiederholen',
+  'At least {n} characters': 'Mindestens {n} Zeichen',
+  'The passphrases do not match.': 'Die Passwörter stimmen nicht überein.',
+  'Encrypting…': 'Wird verschlüsselt …',
+  'Decrypting…': 'Wird entschlüsselt …',
+  'Backup created.': 'Sicherung erstellt.',
+  'Backup encrypted. Now save the file, e.g. to iCloud Drive.':
+    'Sicherung verschlüsselt. Sichere jetzt die Datei, z. B. in iCloud Drive.',
+  'Save file': 'Datei sichern',
+  'Choose a backup file (.samino). Entries are merged: nothing is deleted, an entry is only replaced by a newer version of itself.':
+    'Wähle eine Sicherungsdatei (.samino). Die Einträge werden zusammengeführt: Nichts wird gelöscht, ein Eintrag wird nur durch eine neuere Fassung von sich selbst ersetzt.',
+  'Backup file': 'Sicherungsdatei',
+  Restore: 'Wiederherstellen',
+  'Restored: {added} new, {updated} updated, {unchanged} unchanged.':
+    'Wiederhergestellt: {added} neu, {updated} aktualisiert, {unchanged} unverändert.',
+  'This is not a Samino backup file.': 'Das ist keine Samino-Sicherungsdatei.',
+  'This backup was made with a newer version of Samino.': 'Diese Sicherung stammt aus einer neueren Samino-Version.',
+  'Wrong passphrase.': 'Das Passwort ist falsch.',
+  'Something went wrong: {message}': 'Etwas ist schiefgelaufen: {message}',
+  'The text export is not encrypted. Anyone who gets the file can read it.':
+    'Der Text-Export ist nicht verschlüsselt. Wer die Datei bekommt, kann sie lesen.',
+};
+
+let lang: Lang = typeof navigator === 'undefined' ? 'en' : detectLang();
+
+export function setLang(value: Lang): void {
+  lang = value;
+  if (typeof document !== 'undefined') document.documentElement.lang = value;
+}
+
+export function currentLang(): Lang {
+  return lang;
+}
+
+/** Translates an English source string; `{name}` placeholders are filled from `vars`. */
+export function t(key: string, vars: Record<string, string | number> = {}): string {
+  const text = lang === 'de' ? (de[key] ?? key) : key;
+  return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+}
+
+const locale = () => (lang === 'de' ? 'de-DE' : 'en-GB');
+
+/** "Friday, 11 December 2026" for a YYYY-MM-DD day key. */
+export function formatDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, d),
+  );
+}
+
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+}
+
+export function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(iso));
+}
