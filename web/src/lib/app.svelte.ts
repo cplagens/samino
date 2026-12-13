@@ -11,6 +11,14 @@ import {
 } from './backup';
 import { Database } from './db';
 import { emptySyncState, syncOnce, type Cloud, type SyncResult } from './sync/engine';
+import {
+  beginSignIn,
+  completeSignIn,
+  isSignInRedirect,
+  OAuthError,
+  TokenSource,
+  type OAuthConfig,
+} from './sync/oauth';
 import { createEntry, newId, nowISO, type JournalEntry, type TrainingSession } from './model';
 import { requestPersistentStorage } from './platform';
 
@@ -23,6 +31,10 @@ export class AppState {
   persistent = $state(false);
   status = $state<'loading' | 'ready' | 'unavailable'>('loading');
   syncing = $state(false);
+  /** Signed in to the cloud provider on this device (tokens stored). */
+  cloudSignedIn = $state(false);
+  /** Error code of the last failed sign-in (`OAuthError.code`), until the next attempt. */
+  signInError = $state<string | null>(null);
 
   private db: Database | null = null;
 
@@ -30,14 +42,16 @@ export class AppState {
   async init(db?: Database): Promise<void> {
     try {
       this.db = db ?? (await Database.open());
-      const [entries, sessions, lastBackupAt] = await Promise.all([
+      const [entries, sessions, lastBackupAt, tokens] = await Promise.all([
         this.db.allEntries(),
         this.db.allSessions(),
         this.db.getMeta<string>(LAST_BACKUP),
+        this.db.getCloudTokens(),
       ]);
       this.entries = entries;
       this.sessions = sessions;
       this.lastBackupAt = lastBackupAt ?? null;
+      this.cloudSignedIn = tokens !== undefined;
       this.status = 'ready';
     } catch (error) {
       console.error('Samino: storage unavailable', error);
@@ -74,6 +88,49 @@ export class AppState {
     } finally {
       this.syncing = false;
     }
+  }
+
+  /** Starts a cloud sign-in: returns the provider's URL to open (the page then leaves the app). */
+  async beginCloudSignIn(config: OAuthConfig): Promise<string> {
+    this.signInError = null;
+    return beginSignIn(config, this.store.pendingSignIn);
+  }
+
+  /**
+   * At app start: when `url` is the provider's redirect, finishes the sign-in and stores the
+   * tokens. Returns false when `url` is no redirect. Failures end up in `signInError`, never thrown.
+   * The caller removes the query from the address bar first (it holds the one-time code).
+   */
+  async completeCloudSignIn(
+    config: OAuthConfig,
+    url: URL,
+    fetchImpl?: typeof fetch,
+  ): Promise<boolean> {
+    if (!isSignInRedirect(url)) return false;
+    const db = this.store;
+    try {
+      const tokens = await completeSignIn(config, url, db.pendingSignIn, fetchImpl);
+      await db.setCloudTokens(tokens);
+      this.cloudSignedIn = true;
+      this.signInError = null;
+    } catch (error) {
+      this.signInError = error instanceof OAuthError ? error.code : 'unexpected';
+    }
+    return true;
+  }
+
+  /** Access tokens for the cloud adapter, or null when not signed in. Refreshed tokens are saved. */
+  async cloudTokens(config: OAuthConfig, fetchImpl?: typeof fetch): Promise<TokenSource | null> {
+    const db = this.store;
+    const tokens = await db.getCloudTokens();
+    if (!tokens) return null;
+    return new TokenSource(config, tokens, (fresh) => db.setCloudTokens(fresh), fetchImpl);
+  }
+
+  /** Signs out of the cloud provider on this device; journal and diary data stay. */
+  async signOutCloud(): Promise<void> {
+    await this.store.forgetCloudSignIn();
+    this.cloudSignedIn = false;
   }
 
   private get store(): Database {

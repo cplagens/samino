@@ -5,6 +5,7 @@ import { nowISO, type JournalEntry, type TrainingSession } from './model';
 import type { JournalSession, LocalStore, SyncState } from './sync/engine';
 import type { DeviceKeys } from './sync/keys';
 import { replaces, type SyncItem } from './sync/merge';
+import type { PendingSignIn, PendingStore, Tokens } from './sync/oauth';
 
 export const DB_NAME = 'samino';
 export const DB_VERSION = 2;
@@ -24,6 +25,9 @@ export interface Tombstone {
 const DEVICE_KEYS = 'syncDeviceKeys';
 const JOURNAL = 'syncJournal';
 const SYNC_STATE = 'syncState';
+// Cloud sign-in (OAuth): the pending PKCE sign-in until the redirect returns, then the tokens.
+const OAUTH_PENDING = 'syncOAuthPending';
+const CLOUD_TOKENS = 'syncCloudTokens';
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -204,6 +208,31 @@ export class Database {
     return this.setMeta(SYNC_STATE, state);
   }
 
+  /** Where `beginSignIn` keeps verifier + state across the redirect (a page reload). */
+  get pendingSignIn(): PendingStore {
+    return {
+      get: () => this.getMeta<PendingSignIn>(OAUTH_PENDING),
+      set: (pending) => this.setMeta(OAUTH_PENDING, pending),
+      clear: () => this.deleteMeta(OAUTH_PENDING),
+    };
+  }
+
+  getCloudTokens(): Promise<Tokens | undefined> {
+    return this.getMeta<Tokens>(CLOUD_TOKENS);
+  }
+
+  setCloudTokens(tokens: Tokens): Promise<void> {
+    return this.setMeta(CLOUD_TOKENS, tokens);
+  }
+
+  /** Signs out of the cloud provider on this device: forgets tokens and a pending sign-in. */
+  async forgetCloudSignIn(): Promise<void> {
+    const tx = this.db.transaction(META, 'readwrite');
+    tx.objectStore(META).delete(CLOUD_TOKENS);
+    tx.objectStore(META).delete(OAUTH_PENDING);
+    await done(tx);
+  }
+
   /** Leaves sync on this device: forgets journal key and sync state, keeps all diary data. */
   async forgetJournal(): Promise<void> {
     const tx = this.db.transaction(META, 'readwrite');
@@ -222,6 +251,12 @@ export class Database {
   async setMeta<T>(key: string, value: T): Promise<void> {
     const tx = this.db.transaction(META, 'readwrite');
     tx.objectStore(META).put({ key, value });
+    await done(tx);
+  }
+
+  async deleteMeta(key: string): Promise<void> {
+    const tx = this.db.transaction(META, 'readwrite');
+    tx.objectStore(META).delete(key);
     await done(tx);
   }
 }

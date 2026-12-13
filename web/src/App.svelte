@@ -7,6 +7,7 @@
   import { checkInTemplate, TRAININGS } from './lib/content';
   import { detectLang, setLang, t } from './lib/i18n';
   import { router } from './lib/router.svelte';
+  import { isSignInRedirect, oneDriveConfig } from './lib/sync/oauth';
   import { update } from './lib/update.svelte';
   import Backup from './views/Backup.svelte';
   import CheckIn from './views/CheckIn.svelte';
@@ -28,7 +29,15 @@
   let covered = $state(false);
 
   onMount(() => {
-    app.init();
+    // Back from the cloud provider's sign-in: take the one-time code out of the address bar at
+    // once (history, bookmarks), then finish the sign-in once storage is open.
+    const here = new URL(location.href);
+    const signInRedirect = isSignInRedirect(here);
+    if (signInRedirect) history.replaceState(history.state, '', here.pathname + here.hash);
+    app.init().then(() => {
+      const config = oneDriveConfig(new URL(import.meta.env.BASE_URL, location.origin).href);
+      if (signInRedirect && config && app.status === 'ready') app.completeCloudSignIn(config, here);
+    });
     const onVisibility = () => (covered = document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onVisibility);
