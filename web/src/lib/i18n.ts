@@ -110,6 +110,7 @@ export const de: Record<string, string> = {
 
   // Crisis help
   'Help in a crisis': 'Hilfe in der Krise',
+  'Phone numbers for quick help in Germany.': 'Telefonnummern für schnelle Hilfe in Deutschland.',
   'If you are in danger or thinking about hurting yourself, please reach out now. You are not alone.':
     'Wenn du in Gefahr bist oder daran denkst, dir etwas anzutun, hol dir bitte jetzt Hilfe. Du bist nicht allein.',
   Emergency: 'Notruf',

@@ -9,7 +9,7 @@
     { path: '/trainings', label: 'Trainings', icon: 'leaf', match: ['trainings', 'training'] },
     { path: '/search', label: 'Search', icon: 'search', match: ['search'] },
     { path: '/settings', label: 'Settings', icon: 'settings', match: ['settings', 'backup'] },
-    { path: '/help', label: 'Help', icon: 'help', match: ['help'] },
+    { path: '/help', label: 'Help', icon: 'help', match: ['help', 'crisis'] },
   ];
 </script>
 

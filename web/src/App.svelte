@@ -11,6 +11,7 @@
   import Backup from './views/Backup.svelte';
   import CheckIn from './views/CheckIn.svelte';
     import EntryDetail from './views/EntryDetail.svelte';
+  import CrisisHelp from './views/CrisisHelp.svelte';
   import EntryEditor from './views/EntryEditor.svelte';
   import Help from './views/Help.svelte';
   import Journal from './views/Journal.svelte';
@@ -59,9 +60,9 @@
     <div class="empty">
       <Icon name="info" size={48} />
       <p>{t('Samino cannot store data in this browser. Private browsing may be turned on.')}</p>
-      <a class="btn" href="#/help">{t('Help')}</a>
+      <a class="btn" href="#/crisis">{t('Help in a crisis')}</a>
     </div>
-    {#if route.name === 'help'}<Help />{/if}
+    {#if route.name === 'crisis'}<CrisisHelp />{/if}
   {:else}
     {#key route}
       {#if route.name === 'today'}
@@ -90,6 +91,8 @@
         <Backup />
       {:else if route.name === 'help'}
         <Help />
+      {:else if route.name === 'crisis'}
+        <CrisisHelp />
       {/if}
     {/key}
   {/if}

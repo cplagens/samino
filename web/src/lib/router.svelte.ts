@@ -13,7 +13,8 @@ export type Route =
   | { name: 'search' }
   | { name: 'settings' }
   | { name: 'backup' }
-  | { name: 'help' };
+  | { name: 'help' }
+  | { name: 'crisis' };
 
 export function parseRoute(hash: string): Route {
   const [first = '', second = ''] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -39,6 +40,8 @@ export function parseRoute(hash: string): Route {
       return { name: 'backup' };
     case 'help':
       return { name: 'help' };
+    case 'crisis':
+      return { name: 'crisis' };
     default:
       return { name: 'today' };
   }
