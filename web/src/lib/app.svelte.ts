@@ -59,6 +59,8 @@ export type SyncProblem = 'offline' | 'signIn' | 'failed';
 export class AppState {
   entries = $state.raw<JournalEntry[]>([]);
   sessions = $state.raw<TrainingSession[]>([]);
+  /** Ids of entries that have attachments (for the paperclip in the journal list). */
+  withAttachments = $state.raw<Set<string>>(new Set());
   lastBackupAt = $state<string | null>(null);
   persistent = $state(false);
   status = $state<'loading' | 'ready' | 'unavailable'>('loading');
@@ -95,6 +97,7 @@ export class AppState {
         this.db.getMeta<string>(LAST_SYNC),
       ]);
       this.entries = entries;
+      this.withAttachments = await this.db.entryIdsWithAttachments();
       this.sessions = sessions;
       this.lastBackupAt = lastBackupAt ?? null;
       this.cloudSignedIn = tokens !== undefined;
@@ -115,6 +118,7 @@ export class AppState {
     const [entries, sessions] = await Promise.all([this.store.allEntries(), this.store.allSessions()]);
     this.entries = entries;
     this.sessions = sessions;
+    await this.refreshAttachmentMarks();
   }
 
   /**
@@ -358,6 +362,7 @@ export class AppState {
   async deleteEntry(id: string): Promise<void> {
     await this.store.deleteEntry(id);
     this.entries = this.entries.filter((e) => e.id !== id);
+    await this.refreshAttachmentMarks();
     this.requestSync();
   }
 
@@ -371,6 +376,11 @@ export class AppState {
   async changeAttachments(added: Attachment[], removedIds: string[]): Promise<void> {
     for (const a of added) await this.store.putAttachment(a);
     for (const id of removedIds) await this.store.deleteAttachment(id);
+    await this.refreshAttachmentMarks();
+  }
+
+  private async refreshAttachmentMarks(): Promise<void> {
+    this.withAttachments = await this.store.entryIdsWithAttachments();
   }
 
   attachmentUsage(): Promise<{ count: number; bytes: number }> {
@@ -428,6 +438,7 @@ export class AppState {
         existing.add(attachment.id);
         result.attachmentsAdded++;
       }
+      await this.refreshAttachmentMarks();
     }
     return result;
   }

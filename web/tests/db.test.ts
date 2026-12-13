@@ -139,6 +139,18 @@ describe('Database', () => {
     db.close();
   });
 
+  it('lists the entries that have attachments, each once', async () => {
+    const db = await Database.open('attach-marks', new IDBFactory());
+    expect(await db.entryIdsWithAttachments()).toEqual(new Set());
+    await db.putAttachment(attachment('a', 'e1', '2026-12-13T10:00:00.000Z'));
+    await db.putAttachment(attachment('b', 'e1', '2026-12-13T11:00:00.000Z'));
+    await db.putAttachment(attachment('c', 'e2', '2026-12-13T10:00:00.000Z'));
+    expect(await db.entryIdsWithAttachments()).toEqual(new Set(['e1', 'e2']));
+    await db.deleteAttachment('c');
+    expect(await db.entryIdsWithAttachments()).toEqual(new Set(['e1']));
+    db.close();
+  });
+
   it('a synced entry delete also deletes its attachments', async () => {
     const db = await Database.open('attach-sync', new IDBFactory());
     const entry = createEntry({ body: 'weg mit Foto' });

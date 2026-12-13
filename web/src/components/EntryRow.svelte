@@ -2,13 +2,17 @@
   import { mood } from '../lib/content';
   import { formatTime, t } from '../lib/i18n';
   import { sortedAnswers, type JournalEntry } from '../lib/model';
+  import { app } from '../lib/app.svelte';
   import { kindIcon, kindTitle } from '../lib/kinds';
   import Icon from './Icon.svelte';
 
   let { entry }: { entry: JournalEntry } = $props();
 
   const headline = $derived(entry.title || kindTitle(entry.kind));
-  const preview = $derived(entry.body || sortedAnswers(entry).find((a) => a.text)?.text || '');
+  const hasAttachments = $derived(app.withAttachments.has(entry.id));
+  const text = $derived(entry.body || sortedAnswers(entry).find((a) => a.text)?.text || '');
+  // An entry with only photos or files still gets a second line, so it doesn't look empty.
+  const preview = $derived(text || (hasAttachments ? t('Photos or files') : ''));
   const entryMood = $derived(mood(entry.mood));
 </script>
 
@@ -17,6 +21,9 @@
   <span class="text">
     <span class="top">
       <span class="headline">{headline}</span>
+      {#if hasAttachments}
+        <span class="clip" role="img" aria-label={t('Attachments')}><Icon name="paperclip" size={15} /></span>
+      {/if}
       <span class="time">{formatTime(entry.createdAt)}</span>
     </span>
     {#if preview}<span class="preview">{preview}</span>{/if}
@@ -56,6 +63,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .clip {
+    flex: none;
+    color: var(--secondary);
+    align-self: center;
+    display: inline-flex;
   }
   .time {
     font-size: 13px;

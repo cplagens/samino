@@ -366,6 +366,8 @@ export const de: Record<string, string> = {
     'Warte, bis dein anderes Gerät es erlaubt …',
   'Attachments':
     'Anhänge',
+  'Photos or files':
+    'Fotos oder Dateien',
   'Add photo or file':
     'Foto oder Datei hinzufügen',
   'Take photo':

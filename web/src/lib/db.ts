@@ -135,6 +135,22 @@ export class Database {
     return keys.map(String);
   }
 
+  /** Ids of the entries that have attachments (index keys only, no file is read). */
+  entryIdsWithAttachments(): Promise<Set<string>> {
+    return new Promise((resolve, reject) => {
+      const ids = new Set<string>();
+      const index = this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).index('entryId');
+      const cursor = index.openKeyCursor(null, 'nextunique');
+      cursor.onsuccess = () => {
+        const current = cursor.result;
+        if (!current) return resolve(ids);
+        ids.add(String(current.key));
+        current.continue();
+      };
+      cursor.onerror = () => reject(cursor.error);
+    });
+  }
+
   getAttachment(id: string): Promise<Attachment | undefined> {
     return request(this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).get(id));
   }
