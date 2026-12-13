@@ -86,6 +86,11 @@
     margin-right: 6px;
     border-radius: 5px;
   }
+  /* Title text in the logo's teal (the accent matches the icon background and keeps contrast). */
+  .inline-title,
+  .large-title {
+    color: var(--accent);
+  }
   .inline-title {
     font-family: var(--font-rounded);
     font-size: 17px;
