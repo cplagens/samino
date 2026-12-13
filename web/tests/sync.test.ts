@@ -16,7 +16,6 @@ import {
   revealPairing,
   syncOnce,
   type Cloud,
-  type CloudFile,
   type JournalSession,
   type LocalStore,
   type SyncState,
@@ -32,27 +31,9 @@ import {
   type DeviceKeys,
 } from '../src/lib/sync/keys';
 import { fileName, replaces, type SyncItem } from '../src/lib/sync/merge';
+import { MemoryCloud } from './memory-cloud';
 
 /** The provider, in memory. Every write gets a new etag. */
-class MemoryCloud implements Cloud {
-  files = new Map<string, { text: string; etag: string }>();
-  private counter = 0;
-  async list(prefix: string): Promise<CloudFile[]> {
-    return [...this.files].filter(([name]) => name.startsWith(prefix)).map(([name, f]) => ({ name, etag: f.etag }));
-  }
-  async get(name: string) {
-    return this.files.get(name) ?? null;
-  }
-  async put(name: string, text: string) {
-    const etag = `e${++this.counter}`;
-    this.files.set(name, { text, etag });
-    return etag;
-  }
-  async delete(name: string) {
-    this.files.delete(name);
-  }
-}
-
 /** One device's own data, as the IndexedDB layer will provide it. */
 class MemoryLocal implements LocalStore {
   items_ = new Map<string, SyncItem>();

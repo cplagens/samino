@@ -4,7 +4,7 @@
 import { nowISO, type JournalEntry, type TrainingSession } from './model';
 import type { JournalSession, LocalStore, SyncState } from './sync/engine';
 import type { DeviceKeys } from './sync/keys';
-import type { SyncItem } from './sync/merge';
+import { replaces, type SyncItem } from './sync/merge';
 
 export const DB_NAME = 'samino';
 export const DB_VERSION = 2;
@@ -134,25 +134,43 @@ export class Database {
     ];
   }
 
-  /** Writes items the sync decided are newer, in one transaction (all or nothing). */
+  /**
+   * Writes items the sync decided are newer, in one transaction (all or nothing). Each item is
+   * compared again with what is stored now: an edit made on this device while the round was
+   * running must not be overwritten by the older cloud version.
+   */
   async applySyncItems(items: SyncItem[]): Promise<void> {
     const tx = this.db.transaction([ENTRIES, SESSIONS, TOMBSTONES], 'readwrite');
     const entries = tx.objectStore(ENTRIES);
+    const sessions = tx.objectStore(SESSIONS);
     const tombstones = tx.objectStore(TOMBSTONES);
     for (const item of items) {
-      switch (item.kind) {
-        case 'entry':
-          entries.put(item.entry);
-          tombstones.delete(item.entry.id);
-          break;
-        case 'session':
-          tx.objectStore(SESSIONS).put(item.session);
-          break;
-        case 'tombstone':
-          entries.delete(item.id);
-          tombstones.put({ id: item.id, deletedAt: item.deletedAt } satisfies Tombstone);
-          break;
+      if (item.kind === 'session') {
+        const get = sessions.get(item.session.id);
+        get.onsuccess = () => {
+          const current = get.result as TrainingSession | undefined;
+          if (!current || replaces(item, { kind: 'session', session: current })) sessions.put(item.session);
+        };
+        continue;
       }
+      const id = item.kind === 'entry' ? item.entry.id : item.id;
+      const getEntry = entries.get(id);
+      const getTombstone = tombstones.get(id);
+      getTombstone.onsuccess = () => {
+        const entry = getEntry.result as JournalEntry | undefined;
+        const tombstone = getTombstone.result as Tombstone | undefined;
+        const current: SyncItem | undefined = entry
+          ? { kind: 'entry', entry }
+          : tombstone && { kind: 'tombstone', ...tombstone };
+        if (current && !replaces(item, current)) return;
+        if (item.kind === 'entry') {
+          entries.put(item.entry);
+          tombstones.delete(id);
+        } else {
+          entries.delete(id);
+          tombstones.put({ id, deletedAt: item.deletedAt } satisfies Tombstone);
+        }
+      };
     }
     await done(tx);
   }

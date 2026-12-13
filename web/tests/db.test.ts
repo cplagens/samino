@@ -99,11 +99,11 @@ describe('Database', () => {
     await db.localStore.apply([
       { kind: 'entry', entry: kept },
       { kind: 'session', session },
-      { kind: 'tombstone', id: gone.id, deletedAt: '2026-12-13T10:00:00.000Z' },
+      { kind: 'tombstone', id: gone.id, deletedAt: '2099-12-13T10:00:00.000Z' },
     ]);
     expect(await db.allEntries()).toEqual([kept]);
     expect(await db.allSessions()).toEqual([session]);
-    expect(await db.allTombstones()).toEqual([{ id: gone.id, deletedAt: '2026-12-13T10:00:00.000Z' }]);
+    expect(await db.allTombstones()).toEqual([{ id: gone.id, deletedAt: '2099-12-13T10:00:00.000Z' }]);
     const kinds = (await db.localStore.items()).map((i) => i.kind).sort();
     expect(kinds).toEqual(['entry', 'session', 'tombstone']);
     db.close();
@@ -138,5 +138,27 @@ describe('Database', () => {
     expect(await second.getSyncState()).toBeUndefined();
     expect(await second.getDeviceKeys()).toBeDefined();
     second.close();
+  });
+});
+
+describe('applySyncItems', () => {
+  it('does not overwrite a newer local version written during the round', async () => {
+    const db = await Database.open('guard', new IDBFactory());
+    const entry = createEntry({ body: 'neu hier' });
+    entry.updatedAt = '2026-12-13T10:00:00.000Z';
+    await db.putEntry(entry);
+    const older = { ...entry, body: 'alt aus der Cloud', updatedAt: '2026-12-13T09:00:00.000Z' };
+    await db.applySyncItems([
+      { kind: 'entry', entry: older },
+      { kind: 'tombstone', id: entry.id, deletedAt: '2026-12-13T09:30:00.000Z' },
+    ]);
+    expect(await db.allEntries()).toEqual([entry]);
+    expect(await db.allTombstones()).toEqual([]);
+
+    const session = { id: 's', trainingId: 't', exerciseId: 'e', completedAt: '2026-12-13T10:00:00.000Z', note: 'neu' };
+    await db.putSession(session);
+    await db.applySyncItems([{ kind: 'session', session: { ...session, completedAt: '2026-12-13T08:00:00.000Z' } }]);
+    expect(await db.allSessions()).toEqual([session]);
+    db.close();
   });
 });
