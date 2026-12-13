@@ -82,7 +82,7 @@ web/
       db.ts                    IndexedDB (versioned schema, upgrade steps instead of resets)
       app.svelte.ts            App state, write-through to IndexedDB
       backup.ts                Encrypted backup format, validation, merge
-      sync/                    Optional sync: keys, envelope, merge, engine; onedrive (Graph app folder adapter)
+      sync/                    Optional sync: keys, envelope, merge, engine; onedrive (Graph app folder adapter); oauth (PKCE sign-in, token refresh)
       i18n.ts                  English source strings → German
       export.ts                Markdown export
       router.svelte.ts, platform.ts, speech.svelte.ts, confirm.svelte.ts, update.svelte.ts
