@@ -216,7 +216,7 @@ export function normalizeEntry(value: unknown): JournalEntry | null {
   };
 }
 
-function normalizeSession(value: unknown): TrainingSession | null {
+export function normalizeSession(value: unknown): TrainingSession | null {
   if (!isRecord(value) || typeof value.id !== 'string' || !isDate(value.completedAt)) return null;
   return {
     id: value.id,

@@ -70,7 +70,7 @@ real entries in a TestFlight build), then the mental-health routines, then syste
 
 ## Web app – optional sync (design: [SYNC.md](SYNC.md))
 
-- [ ] W.1 Sync engine without network: entry encryption format, merge with tombstones, journal
+- [x] W.1 Sync engine without network: entry encryption format, merge with tombstones, journal
   key wrapping, pairing check number, recovery code – tests with an in-memory fake cloud
 - [ ] W.2 OneDrive adapter (Graph app folder, OAuth PKCE) + sign-in prototype on iPhone (Home
   Screen app), Android, Windows

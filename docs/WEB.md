@@ -81,6 +81,7 @@ web/
       db.ts                    IndexedDB (versioned schema, upgrade steps instead of resets)
       app.svelte.ts            App state, write-through to IndexedDB
       backup.ts                Encrypted backup format, validation, merge
+      sync/                    Optional sync engine (no network yet): keys, envelope, merge, engine
       i18n.ts                  English source strings → German
       export.ts                Markdown export
       router.svelte.ts, platform.ts, speech.svelte.ts, confirm.svelte.ts, update.svelte.ts

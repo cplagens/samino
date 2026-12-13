@@ -1,6 +1,6 @@
 # Optional sync – design proposal (web app)
 
-Status: **decided, not built yet** (see Decisions). Goal: continue the journal on another device through a cloud the
+Status: **decided**; the engine without network is built (`web/src/lib/sync/`, ROADMAP W.1). Goal: continue the journal on another device through a cloud the
 user already has (Google Drive, Microsoft OneDrive, iCloud), without anyone but the user being able
 to read the entries – not the cloud provider, not us.
 
@@ -24,10 +24,13 @@ Journal key (JK)  random AES-GCM 256, one per journal, encrypts every entry
 
 - **Device key pair:** created on the device with WebCrypto, private key stored in IndexedDB as a
   *non-extractable* `CryptoKey` – script on the page can use it, but nobody can export it.
-- **Journal key** is held only in memory or as a non-extractable key on the device; in the cloud
-  only in wrapped form.
-- **Recovery code:** 128 random bits shown once as 26 characters in groups
-  (`K7QF-3MXA-…`, Crockford Base32 with checksum). Because it is fully random (not a passphrase
+- **Journal key** is never exported in plain form: in the cloud only wrapped, on the device a
+  `CryptoKey` (it must be extractable for WebCrypto's `wrapKey`, so a device can wrap it for a new one).
+- **Device wrapping** uses static ECDH between the approving device and the new device, so the key
+  that went into the check number is the one that wrapped the journal key. A device stores its own
+  copy *self-wrapped* (ECDH with itself) – the cloud cannot forge such a copy.
+- **Recovery code:** 128 random bits plus a check byte, shown once as 28 characters in 7 groups
+  (`K7QF-3MXA-…`, Crockford Base32; O/I/L are read as 0/1/1). Because it is fully random (not a passphrase
   someone chose), the wrapped copy in the cloud cannot be brute-forced – unlike a passphrase. It is
   only needed when no old device is left.
 
@@ -40,15 +43,18 @@ The user must type back the last group once to confirm (else they will lose it).
 
 **2. Add a second device (the normal case – no typing of long codes)**
 1. New device: Settings → Sync → same provider → sign in. Samino finds an existing journal and
-   writes a *pairing request* (its public key) to the cloud. It shows a **6-digit check number**.
-2. Old device (next time it opens, or "Check for new devices"): "A new device wants to read your
-   journal. Does it show **482 913**?" → *Yes, allow* / *No*.
-3. On *Yes*, the old device wraps the journal key for the new device's public key. The new device
-   unwraps it and syncs. Done.
+   writes a *pairing request* (its public key and a commitment to a random nonce) to the cloud.
+2. Old device (next time it opens, or "Check for new devices") answers with its public key and a
+   nonce; the new device then reveals its nonce. Both show the same **6-digit check number**:
+   "A new device wants to read your journal. Does it show **482 913**?" → *Yes, allow* / *No*.
+3. On *Yes* on both devices, the old device wraps the journal key for the new device's public key.
+   The new device unwraps it and syncs. Done.
 
-The check number is derived from both public keys (like Signal's safety number), so a cloud that
-swaps in its own key is detected. Without the comparison, the cloud could do exactly that – the
-confirm step is the security, not just UX.
+The check number covers both public keys and both nonces. Because the new device commits to its
+nonce before it sees the old device's, a cloud that swaps in its own key cannot search for a key
+with the same number (1 in a million per try) – the usual commit-then-reveal trick for short codes.
+Without the comparison, the cloud could do exactly that – the confirm step is the security, not
+just UX. The new device confirms too, and only accepts a journal key wrapped by the key it compared.
 
 **3. No old device at hand** → "Use recovery code instead" → type the code (or scan its QR from the
 printed sheet) → the new device unwraps the journal key from `keys/recovery`.
@@ -70,7 +76,7 @@ samino/
   journal.json          version, journal id, created – no content
   keys/<deviceId>       wrapped JK + device name (encrypted) + public key
   keys/recovery         wrapped JK
-  pairing/<requestId>   public key of a device waiting for approval (deleted after use)
+  pairing/<id>.request|.answer|.reveal   pairing messages (deleted after use)
   entries/<random id>   AES-GCM(JK, entry JSON incl. updatedAt / deleted flag)
   sessions/<random id>  AES-GCM(JK, training session)
 ```
@@ -80,6 +86,10 @@ samino/
   they change (we say so in the privacy note). Padding to fixed size blocks hides the length roughly.
 - Each file carries the journal id and its own id as AES-GCM *additional data*, so files cannot be
   swapped or replayed into another place unnoticed.
+- **Merge:** per file the newer version wins (entry `updatedAt`, tombstone `deletedAt`); on a tie
+  an entry beats a tombstone. Uploads are plain replaces (Google Drive has no conditional write);
+  if two devices write at once, the next round compares again, so all devices converge. Files that
+  cannot be opened are left alone and retried.
 - Sync runs when the app opens, comes to the foreground and after saving (debounced) – web apps
   cannot sync in the background on iOS.
 
