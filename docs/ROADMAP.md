@@ -68,6 +68,16 @@ real entries in a TestFlight build), then the mental-health routines, then syste
 - [ ] 5.3 More languages (fr, es, it, nl, …)
 - [ ] 5.4 Audio notes (voice memos as attachments)
 
+## Web app – optional sync (design: [SYNC.md](SYNC.md))
+
+- [ ] W.1 Sync engine without network: entry encryption format, merge with tombstones, journal
+  key wrapping, pairing check number, recovery code – tests with an in-memory fake cloud
+- [ ] W.2 OneDrive adapter (Graph app folder, OAuth PKCE) + sign-in prototype on iPhone (Home
+  Screen app), Android, Windows
+- [ ] W.3 Google Drive adapter (`appDataFolder`)
+- [ ] W.4 Device list, remove device with key rotation, recovery code sheet (save/print)
+- [ ] W.5 Privacy note, README and CSP updated for opt-in sync
+
 ## Phase 6 – Release
 
 - [ ] 6.1 Accessibility audit (VoiceOver, Dynamic Type, contrast)
