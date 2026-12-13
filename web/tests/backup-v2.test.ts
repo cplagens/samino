@@ -3,7 +3,6 @@ import type { Attachment } from '../src/lib/attachments';
 import {
   BackupError,
   createBackupBlob,
-  encryptBackup,
   openBackup,
   shouldRestoreAttachment,
 } from '../src/lib/backup';
@@ -111,13 +110,10 @@ describe('backup version 2', () => {
     await expectCode(openBackup(new Blob([header + '\n']), PASS), 'unsupportedVersion');
   });
 
-  it('still reads version 1 files', async () => {
-    const { entry } = sample();
-    const v1 = await encryptBackup({ entries: [entry], trainingSessions: [] }, PASS, ROUNDS);
-    const opened = await openBackup(new Blob([JSON.stringify(v1, null, 2)]), PASS);
-    expect(opened.content.entries).toEqual([entry]);
-    expect(await collect(opened.attachments())).toEqual([]);
-    await expectCode(openBackup(new Blob([JSON.stringify(v1)]), 'falsch-pferd'), 'wrongPassphrase');
+  it('rejects version 1 files and other files', async () => {
+    const v1 = { format: 'samino-backup', version: 1, kdf: {}, cipher: {}, data: '' };
+    await expectCode(openBackup(new Blob([JSON.stringify(v1)]), PASS), 'invalidFile');
+    await expectCode(openBackup(new Blob([JSON.stringify(v1) + '\n']), PASS), 'invalidFile');
     await expectCode(openBackup(new Blob(['kein backup']), PASS), 'invalidFile');
   });
 

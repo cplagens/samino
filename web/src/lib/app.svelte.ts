@@ -419,7 +419,7 @@ export class AppState {
     this.lastBackupAt = now;
   }
 
-  /** Merges a backup file (any version): entries first, then its attachments one at a time. */
+  /** Merges a backup file (format version 2): entries first, then its attachments one at a time. */
   async restoreBackup(file: Blob, passphrase: string): Promise<MergeResult> {
     const backup = await openBackup(file, passphrase);
     const result = mergeBackup({ entries: this.entries, trainingSessions: this.sessions }, backup.content);

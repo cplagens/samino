@@ -2,12 +2,12 @@
 // passphrase with PBKDF2-SHA-256. Without the passphrase the file is unreadable – so it can live in
 // iCloud Drive or any other place.
 //
-// Version 2 (written now) is binary so attachments need no base64:
+// Version 2 is binary so attachments need no base64:
 //   one line of JSON (format, version, kdf) + "\n", then records [u32 length][12-byte IV][ciphertext].
 //   Each record is sealed on its own with its index as additional data (no reordering).
 //   Record 0: JSON { schema: 2, entries, trainingSessions, attachmentCount }.
 //   Records 1…n: one attachment each: [u32 meta length][meta JSON][data][thumbnail].
-// Version 1 (still read): one JSON object with the base64 ciphertext of the entries.
+// Version 1 (JSON with base64 ciphertext, no attachments) is no longer read.
 
 import type { Attachment } from './attachments';
 import { ENTRY_KINDS, type EntryKind, type JournalEntry, type PromptAnswer, type TrainingSession } from './model';
@@ -16,15 +16,6 @@ export const BACKUP_FORMAT = 'samino-backup';
 export const BACKUP_VERSION = 2;
 export const DEFAULT_ITERATIONS = 600_000;
 export const MIN_PASSPHRASE_LENGTH = 8;
-
-export interface BackupFile {
-  format: typeof BACKUP_FORMAT;
-  version: number;
-  createdAt: string;
-  kdf: { name: 'PBKDF2'; hash: 'SHA-256'; iterations: number; salt: string };
-  cipher: { name: 'AES-GCM'; iv: string };
-  data: string;
-}
 
 export interface BackupContent {
   entries: JournalEntry[];
@@ -68,90 +59,6 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iter
   );
 }
 
-/** Writes a version 1 file (only for tests and reading old backups; the app writes version 2). */
-export async function encryptBackup(
-  content: BackupContent,
-  passphrase: string,
-  iterations = DEFAULT_ITERATIONS,
-): Promise<BackupFile> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey(passphrase, salt, iterations);
-  const plain = new TextEncoder().encode(
-    JSON.stringify({ schema: 1, entries: content.entries, trainingSessions: content.trainingSessions }),
-  );
-  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
-  return {
-    format: BACKUP_FORMAT,
-    version: 1,
-    createdAt: new Date().toISOString(),
-    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations, salt: toBase64(salt) },
-    cipher: { name: 'AES-GCM', iv: toBase64(iv) },
-    data: toBase64(cipher),
-  };
-}
-
-/** Reads and checks the outer file structure (no passphrase needed). */
-export function parseBackupFile(text: string): BackupFile {
-  let file: unknown;
-  try {
-    file = JSON.parse(text);
-  } catch {
-    throw new BackupError('invalidFile');
-  }
-  if (!isRecord(file) || file.format !== BACKUP_FORMAT) throw new BackupError('invalidFile');
-  if (typeof file.version !== 'number' || file.version > BACKUP_VERSION) throw new BackupError('unsupportedVersion');
-  if (file.version !== 1) throw new BackupError('invalidFile');
-  const kdf = file.kdf;
-  const cipher = file.cipher;
-  if (
-    !isRecord(kdf) ||
-    kdf.name !== 'PBKDF2' ||
-    kdf.hash !== 'SHA-256' ||
-    typeof kdf.iterations !== 'number' ||
-    kdf.iterations < 1 ||
-    typeof kdf.salt !== 'string' ||
-    !isRecord(cipher) ||
-    cipher.name !== 'AES-GCM' ||
-    typeof cipher.iv !== 'string' ||
-    typeof file.data !== 'string'
-  ) {
-    throw new BackupError('invalidFile');
-  }
-  return file as unknown as BackupFile;
-}
-
-export async function decryptBackup(file: BackupFile, passphrase: string): Promise<BackupContent> {
-  let salt: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>, data: Uint8Array<ArrayBuffer>;
-  try {
-    salt = fromBase64(file.kdf.salt);
-    iv = fromBase64(file.cipher.iv);
-    data = fromBase64(file.data);
-  } catch {
-    throw new BackupError('invalidFile');
-  }
-  const key = await deriveKey(passphrase, salt, file.kdf.iterations);
-  let plain: ArrayBuffer;
-  try {
-    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
-  } catch {
-    // AES-GCM authenticates the data: a wrong passphrase (or a damaged file) fails here.
-    throw new BackupError('wrongPassphrase');
-  }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(new TextDecoder().decode(plain));
-  } catch {
-    throw new BackupError('invalidFile');
-  }
-  if (!isRecord(payload) || !Array.isArray(payload.entries)) throw new BackupError('invalidFile');
-  const sessions = Array.isArray(payload.trainingSessions) ? payload.trainingSessions : [];
-  return {
-    entries: payload.entries.map(normalizeEntry).filter((e): e is JournalEntry => e !== null),
-    trainingSessions: sessions.map(normalizeSession).filter((s): s is TrainingSession => s !== null),
-  };
-}
-
 // MARK: Version 2
 
 /** Reads attachments one at a time (so a backup never holds all photos in memory twice). */
@@ -165,7 +72,7 @@ interface HeaderV2 {
   cipher: { name: 'AES-GCM' };
 }
 
-/** The header line is short; a version 1 file has no newline near its start. */
+/** The header line is short. */
 const HEADER_MAX_BYTES = 4096;
 
 const u32 = (n: number) => {
@@ -253,15 +160,12 @@ export interface OpenedBackup {
   attachments(): AsyncGenerator<Attachment>;
 }
 
-/** Opens a backup file of any version. Throws BackupError. */
+/** Opens a version 2 backup file. Throws BackupError. */
 export async function openBackup(blob: Blob, passphrase: string): Promise<OpenedBackup> {
   const start = new Uint8Array(await blob.slice(0, HEADER_MAX_BYTES).arrayBuffer());
   const newline = start.indexOf(10);
   const header = newline > 0 ? parseHeaderV2(new TextDecoder().decode(start.subarray(0, newline))) : null;
-  if (!header) {
-    const content = await decryptBackup(parseBackupFile(await blob.text()), passphrase);
-    return { content, attachmentCount: 0, async *attachments() {} };
-  }
+  if (!header) throw new BackupError('invalidFile');
 
   let salt: Uint8Array<ArrayBuffer>;
   try {

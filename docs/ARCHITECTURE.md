@@ -60,7 +60,7 @@ Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
   salt and rounds), then records `[u32 length][IV][AES-GCM ciphertext]`, each sealed with its index
   as additional data. Record 0 holds entries, training sessions and the attachment count; each
   further record holds one attachment (metadata, file, thumbnail), read one at a time. Version 1
-  files (one JSON object, base64) stay readable. Restore adds an attachment when its id is unknown
+  files (one JSON object, base64, no attachments) are no longer read. Restore adds an attachment when its id is unknown
   and its entry exists.
 - Photos (JPEG/PNG/WebP/HEIC/HEIF/AVIF) are shrunk to 2000 px and re-encoded on the device (PNG stays
   PNG, the rest becomes JPEG), which drops EXIF metadata such as location; a photo the browser
