@@ -38,7 +38,7 @@ files as name + size). Encrypted in backup and sync like the entries.
   storage use in Settings; Live Photo motion: a photo and a short video added together (the user
   saves the Live Photo as a video in Photos, since web pickers deliver only the still) are paired
   and the video plays on press-and-hold of the photo
-- [ ] W.A3 Backup format with attachments (old backups stay readable, restore merges) and export
+- [x] W.A3 Backup format with attachments (old backups stay readable, restore merges) and export
 - [ ] W.A4 Sync: attachments as immutable sealed files `attachments/<id>` + tombstones (after W.2)
 
 ## Later

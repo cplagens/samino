@@ -2,11 +2,10 @@
 // IndexedDB. Arrays are replaced, never mutated, so Svelte sees every change ($state.raw).
 
 import {
-  decryptBackup,
-  encryptBackup,
+  createBackupBlob,
   mergeBackup,
-  parseBackupFile,
-  type BackupFile,
+  openBackup,
+  shouldRestoreAttachment,
   type MergeResult,
 } from './backup';
 import type { Attachment } from './attachments';
@@ -394,9 +393,14 @@ export class AppState {
     return createEntry({ kind: 'training', title });
   }
 
-  async createBackup(passphrase: string): Promise<BackupFile> {
-    const file = await encryptBackup({ entries: this.entries, trainingSessions: this.sessions }, passphrase);
-    return file;
+  /** Encrypted backup (format version 2) with entries, training sessions and attachments. */
+  async createBackup(passphrase: string): Promise<Blob> {
+    return createBackupBlob(
+      { entries: this.entries, trainingSessions: this.sessions },
+      await this.store.attachmentIds(),
+      (id) => this.store.getAttachment(id),
+      passphrase,
+    );
   }
 
   async markBackedUp(): Promise<void> {
@@ -405,16 +409,35 @@ export class AppState {
     this.lastBackupAt = now;
   }
 
-  async restoreBackup(text: string, passphrase: string): Promise<MergeResult> {
-    const file = parseBackupFile(text);
-    const content = await decryptBackup(file, passphrase);
-    const result = mergeBackup({ entries: this.entries, trainingSessions: this.sessions }, content);
+  /** Merges a backup file (any version): entries first, then its attachments one at a time. */
+  async restoreBackup(file: Blob, passphrase: string): Promise<MergeResult> {
+    const backup = await openBackup(file, passphrase);
+    const result = mergeBackup({ entries: this.entries, trainingSessions: this.sessions }, backup.content);
     await this.store.putMany(result.entriesToWrite, result.sessionsToWrite);
     const written = new Map(result.entriesToWrite.map((e) => [e.id, e]));
     this.entries = [...this.entries.filter((e) => !written.has(e.id)), ...result.entriesToWrite];
     this.sessions = [...this.sessions, ...result.sessionsToWrite];
     this.requestSync();
+    result.attachmentsAdded = 0;
+    if (backup.attachmentCount > 0) {
+      const existing = new Set(await this.store.attachmentIds());
+      const entryIds = new Set(this.entries.map((e) => e.id));
+      for await (const attachment of backup.attachments()) {
+        if (!shouldRestoreAttachment(attachment, existing, entryIds)) continue;
+        await this.store.putAttachment(attachment);
+        existing.add(attachment.id);
+        result.attachmentsAdded++;
+      }
+    }
     return result;
+  }
+
+  /** All attachments, one at a time (for the export). */
+  async *allAttachments(): AsyncGenerator<Attachment> {
+    for (const id of await this.store.attachmentIds()) {
+      const attachment = await this.store.getAttachment(id);
+      if (attachment) yield attachment;
+    }
   }
 
   /** Whole days since the last backup, or null if there never was one. */

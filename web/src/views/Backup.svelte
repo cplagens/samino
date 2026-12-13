@@ -37,9 +37,7 @@
     createMessage = null;
     try {
       const backup = await app.createBackup(passphrase);
-      prepared = new File([JSON.stringify(backup)], `Samino-Backup-${dateStamp()}.samino`, {
-        type: 'application/json',
-      });
+      prepared = new File([backup], `Samino-Backup-${dateStamp()}.samino`, { type: 'application/octet-stream' });
       passphrase = repeat = '';
     } catch (error) {
       createMessage = { ok: false, text: errorText(error) };
@@ -66,14 +64,16 @@
     restoring = true;
     restoreMessage = null;
     try {
-      const result = await app.restoreBackup(await file.text(), restorePassphrase);
+      const result = await app.restoreBackup(file, restorePassphrase);
+      const counts = { added: result.added, updated: result.updated, unchanged: result.unchanged };
       restoreMessage = {
         ok: true,
-        text: t('Restored: {added} new, {updated} updated, {unchanged} unchanged.', {
-          added: result.added,
-          updated: result.updated,
-          unchanged: result.unchanged,
-        }),
+        text: result.attachmentsAdded
+          ? t('Restored: {added} new, {updated} updated, {unchanged} unchanged, {files} attachments added.', {
+              ...counts,
+              files: result.attachmentsAdded,
+            })
+          : t('Restored: {added} new, {updated} updated, {unchanged} unchanged.', counts),
       };
       restorePassphrase = '';
     } catch (error) {

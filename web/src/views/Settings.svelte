@@ -4,9 +4,9 @@
   import InstallHint from '../components/InstallHint.svelte';
   import { app } from '../lib/app.svelte';
   import { ask } from '../lib/confirm.svelte';
-  import { journalToMarkdown } from '../lib/export';
+  import { exportJournal } from '../lib/export';
   import { formatBytes, t } from '../lib/i18n';
-  import { dateStamp, isStandalone, shareOrDownload } from '../lib/platform';
+  import { isStandalone, shareOrDownload } from '../lib/platform';
   import { syncConfigs } from '../lib/sync/provider';
 
   const syncOffered = syncConfigs().length > 0;
@@ -30,8 +30,7 @@
   async function exportText() {
     if (!(await ask(t('The text export is not encrypted. Anyone who gets the file can read it.'), t('Export as text'))))
       return;
-    const markdown = journalToMarkdown(app.entries);
-    await shareOrDownload(new File([markdown], `Samino-${dateStamp()}.md`, { type: 'text/markdown' }));
+    await shareOrDownload(await exportJournal(app.entries, app.allAttachments()));
   }
 </script>
 

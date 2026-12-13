@@ -222,6 +222,8 @@ export const de: Record<string, string> = {
   Restore: 'Wiederherstellen',
   'Restored: {added} new, {updated} updated, {unchanged} unchanged.':
     'Wiederhergestellt: {added} neu, {updated} aktualisiert, {unchanged} unverändert.',
+  'Restored: {added} new, {updated} updated, {unchanged} unchanged, {files} attachments added.':
+    'Wiederhergestellt: {added} neu, {updated} aktualisiert, {unchanged} unverändert, {files} Anhänge hinzugefügt.',
   'This is not a Samino backup file.': 'Das ist keine Samino-Sicherungsdatei.',
   'This backup was made with a newer version of Samino.': 'Diese Sicherung stammt aus einer neueren Samino-Version.',
   'Wrong passphrase.': 'Das Passwort ist falsch.',

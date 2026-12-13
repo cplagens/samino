@@ -129,6 +129,12 @@ export class Database {
     await done(tx);
   }
 
+  /** Ids of all attachments (keys only, the files stay on disk). */
+  async attachmentIds(): Promise<string[]> {
+    const keys = await request(this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).getAllKeys());
+    return keys.map(String);
+  }
+
   getAttachment(id: string): Promise<Attachment | undefined> {
     return request(this.db.transaction(ATTACHMENTS).objectStore(ATTACHMENTS).get(id));
   }

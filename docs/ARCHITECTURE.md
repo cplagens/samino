@@ -56,6 +56,12 @@ Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
   The prompt text is copied into the answer so old entries stay readable when templates change.
 - Prompt and training ids (`src/lib/content.ts`) are stored with answers – never rename one.
 - Unknown values in a backup fall back to defaults (forward compatibility).
+- Backup format version 2 (binary, `src/lib/backup.ts`): a JSON header line (format, version, KDF
+  salt and rounds), then records `[u32 length][IV][AES-GCM ciphertext]`, each sealed with its index
+  as additional data. Record 0 holds entries, training sessions and the attachment count; each
+  further record holds one attachment (metadata, file, thumbnail), read one at a time. Version 1
+  files (one JSON object, base64) stay readable. Restore adds an attachment when its id is unknown
+  and its entry exists.
 - Photos (JPEG/PNG/WebP/HEIC/HEIF/AVIF) are shrunk to 2000 px and re-encoded on the device (PNG stays
   PNG, the rest becomes JPEG), which drops EXIF metadata such as location; a photo the browser
   cannot decode is kept unchanged. Limit 25 MB per stored file. Deleting an entry (locally or via a
