@@ -11,6 +11,9 @@ only delivers static files, every entry stays in the browser storage of the devi
 - Search over text and answers, filter by kind
 - Trainings "Feeling safe" and "Resilience": mark exercises as done, write a training note
 - Read-aloud (system voices) and share an entry as text
+- Install hint that detects the browser (Safari/Chrome/Firefox on iOS, in-app browsers, Android
+  Chrome/Samsung/Firefox, Mac Safari, desktop Chrome/Edge/Firefox) and shows matching steps; an
+  "Install" button where the browser offers its own install dialog (Chrome, Edge)
 - Help tab: what Samino is, a voluntary "buy me a coffee" link (PayPal, opens outside the app),
   crisis lines (Germany) one tap away, and the "not a medical product" notice
 - Encrypted backup (`.samino`: AES-GCM 256, key from the passphrase via PBKDF2-SHA-256 with 600,000

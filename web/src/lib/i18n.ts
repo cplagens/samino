@@ -138,8 +138,38 @@ export const de: Record<string, string> = {
   'Not marked as permanent yet': 'Noch nicht als dauerhaft markiert',
   'Entries: {n}': 'Einträge: {n}',
   'Add Samino to your Home Screen': 'Samino zum Home-Bildschirm hinzufügen',
-  'In Safari, tap Share and then “Add to Home Screen”. Open Samino only from that icon: in a normal browser tab, Safari may delete your entries after 7 days without use.':
-    'Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Öffne Samino danach nur noch über dieses Symbol: In einem normalen Browser-Tab kann Safari deine Einträge nach 7 Tagen ohne Nutzung löschen.',
+  'Open Samino in your browser':
+    'Öffne Samino in deinem Browser',
+  'Add Samino to the Dock':
+    'Samino zum Dock hinzufügen',
+  'Keep your entries safe':
+    'Schütze deine Einträge',
+  'Install Samino':
+    'Samino installieren',
+  'Install':
+    'Installieren',
+  'In Safari, tap Share (on newer iPhones first “•••”) and then “Add to Home Screen”. Open Samino only from that icon: in a normal browser tab, Safari may delete your entries after 7 days without use.':
+    'Tippe in Safari auf „Teilen“ (auf neueren iPhones zuerst auf „•••“) und dann auf „Zum Home-Bildschirm“. Öffne Samino danach nur noch über dieses Symbol: In einem normalen Browser-Tab kann Safari deine Einträge nach 7 Tagen ohne Nutzung löschen.',
+  'Tap Share (in Chrome in the address bar, in Firefox and Edge in the menu) and then “Add to Home Screen”. If it is missing, open this page in Safari. Afterwards open Samino only from that icon.':
+    'Tippe auf „Teilen“ (in Chrome in der Adressleiste, in Firefox und Edge im Menü) und dann auf „Zum Home-Bildschirm“. Fehlt der Eintrag, öffne diese Seite in Safari. Öffne Samino danach nur noch über dieses Symbol.',
+  'You opened Samino inside another app, where your entries can get lost. Open the menu (“•••”) and choose “Open in Safari” or “Open in browser”, then add Samino to your Home Screen there.':
+    'Du hast Samino in einer anderen App geöffnet, dort können deine Einträge verloren gehen. Öffne das Menü („•••“), wähle „In Safari öffnen“ oder „Im Browser öffnen“ und füge Samino dort zum Home-Bildschirm hinzu.',
+  'Tap the menu ⋮ and then “Install app” or “Add to Home screen”. Samino then opens like an app, works offline and the browser keeps its data more reliably.':
+    'Tippe auf das Menü ⋮ und dann auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Samino öffnet sich dann wie eine App, funktioniert offline und der Browser bewahrt die Daten zuverlässiger auf.',
+  'Tap the menu ☰, then “Add page to” and “Home screen”. Samino then opens like an app, works offline and the browser keeps its data more reliably.':
+    'Tippe auf das Menü ☰, dann auf „Seite hinzufügen zu“ und „Startbildschirm“. Samino öffnet sich dann wie eine App, funktioniert offline und der Browser bewahrt die Daten zuverlässiger auf.',
+  'Tap the menu ⋮ and then “Add to Home screen” or “Install”. Samino then opens like an app, works offline and the browser keeps its data more reliably.':
+    'Tippe auf das Menü ⋮ und dann auf „Zum Startbildschirm hinzufügen“ oder „Installieren“. Samino öffnet sich dann wie eine App, funktioniert offline und der Browser bewahrt die Daten zuverlässiger auf.',
+  'In Safari, choose File and then “Add to Dock”. Samino then opens as its own app. In a normal tab, Safari may delete your entries after 7 days without use.':
+    'Wähle in Safari „Ablage“ und dann „Zum Dock hinzufügen“. Samino öffnet sich dann als eigene App. In einem normalen Tab kann Safari deine Einträge nach 7 Tagen ohne Nutzung löschen.',
+  'Click the install icon at the right of the address bar, or find “Install” in the browser menu. Samino then opens in its own window and works offline.':
+    'Klicke rechts in der Adressleiste auf das Installieren-Symbol oder suche „Installieren“ im Browser-Menü. Samino öffnet sich dann in einem eigenen Fenster und funktioniert offline.',
+  'Firefox on the computer cannot install web apps. Your entries stay in this browser: save a backup now and then, or open Samino in Chrome, Edge or Safari to install it.':
+    'Firefox kann auf dem Computer keine Web-Apps installieren. Deine Einträge bleiben in diesem Browser: Erstelle ab und zu eine Sicherung oder öffne Samino in Chrome, Edge oder Safari, um es zu installieren.',
+  'Open the browser menu and look for “Add to Home Screen” or “Install”. Afterwards open Samino only from that icon.':
+    'Öffne das Browser-Menü und suche nach „Zum Home-Bildschirm“ oder „Installieren“. Öffne Samino danach nur noch über dieses Symbol.',
+  'Entries you write in this tab do not move to the Home Screen app by themselves. Save a backup first and restore it there.':
+    'Einträge, die du in diesem Tab schreibst, wandern nicht von selbst in die App auf dem Home-Bildschirm. Erstelle vorher eine Sicherung und stelle sie dort wieder her.',
   'Removing the Samino icon from the Home Screen also deletes your entries. Save a backup first.':
     'Wenn du das Samino-Symbol vom Home-Bildschirm entfernst, werden auch deine Einträge gelöscht. Erstelle vorher eine Sicherung.',
   'Samino cannot store data in this browser. Private browsing may be turned on.':

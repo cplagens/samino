@@ -45,6 +45,10 @@ the browser on your own device. After the first visit it also works offline.
 - Save an encrypted backup now and then (*Settings → Backup*) and keep the file somewhere safe,
   e.g. in iCloud Drive. A backup can be restored on any device; it merges, nothing is overwritten.
 
+**Android and Windows** work too: open the link in Chrome or Edge and choose *Install* (Samino
+shows the right steps for your browser). Firefox on the computer cannot install web apps – there,
+Samino runs in a normal tab and backups matter even more.
+
 Not (yet) in the web app: app lock with Face ID, reminders, images. The source is in
 [`web/`](web); details, limits and setup: [docs/WEB.md](docs/WEB.md).
 

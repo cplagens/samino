@@ -1,6 +1,7 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
   import Icon from '../components/Icon.svelte';
+  import InstallHint from '../components/InstallHint.svelte';
   import { app } from '../lib/app.svelte';
   import { ask } from '../lib/confirm.svelte';
   import { journalToMarkdown } from '../lib/export';
@@ -55,13 +56,13 @@
     <span>{app.persistent ? t('Stored permanently') : t('Not marked as permanent yet')}</span>
   </div>
 </section>
-<p class="footer-note">
-  {isStandalone()
-    ? t('Removing the Samino icon from the Home Screen also deletes your entries. Save a backup first.')
-    : t(
-        'In Safari, tap Share and then “Add to Home Screen”. Open Samino only from that icon: in a normal browser tab, Safari may delete your entries after 7 days without use.',
-      )}
-</p>
+{#if isStandalone()}
+  <p class="footer-note">
+    {t('Removing the Samino icon from the Home Screen also deletes your entries. Save a backup first.')}
+  </p>
+{:else}
+  <InstallHint />
+{/if}
 
 <style>
   .text {
