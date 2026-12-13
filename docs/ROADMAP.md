@@ -40,7 +40,7 @@ files as name + size). Encrypted in backup and sync like the entries.
   and the video plays on press-and-hold of the photo
 - [x] W.A3 Backup format with attachments (old backups stay readable, restore merges) and export
 - [ ] W.A4 Sync: attachments as immutable sealed files `attachments/<id>` + tombstones – built;
-  open: Google Drive resumable upload for files over 5 MB, test on devices
+  Google Drive sends files over 4 MB as a chunked resumable upload; open: test on devices
 
 ## Later
 

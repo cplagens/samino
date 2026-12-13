@@ -12,6 +12,7 @@
 import type { Attachment } from '../attachments';
 import { attachmentRecord, readAttachmentRecord } from '../backup';
 import { seal, open, openBytes, sealBytes } from './envelope';
+import { CloudError } from './http';
 import {
   SyncError,
   checkNumber,
@@ -497,6 +498,14 @@ async function openAttachmentTombstone(session: JournalSession, name: string, te
 }
 
 /**
+ * A provider error that concerns one file, not the connection or the sign-in: offline (0),
+ * signed out (401, 403) and throttled (429) end the round, so the app can say so.
+ */
+function fileOnlyFailure(error: unknown): boolean {
+  return error instanceof CloudError && ![0, 401, 403, 429].includes(error.status);
+}
+
+/**
  * One attachment round, after `syncOnce` (so the entries are there first). Uploads attachments and
  * deletes the cloud does not have yet, downloads missing attachments, applies deletes from other
  * devices. Works through one file at a time, so photos are never all in memory at once.
@@ -565,7 +574,13 @@ export async function syncAttachments(
     const attachment = await local.get(id);
     if (!attachment) continue; // deleted in between
     const name = attachmentFile(id);
-    await cloud.put(name, await sealBytes(session.key, session.journalId, name, attachmentRecord(attachment)));
+    try {
+      await cloud.put(name, await sealBytes(session.key, session.journalId, name, attachmentRecord(attachment)));
+    } catch (error) {
+      if (!fileOnlyFailure(error)) throw error;
+      result.failed++; // this file only (too large, refused): the others still go, tried again next round
+      continue;
+    }
     result.uploaded++;
   }
 

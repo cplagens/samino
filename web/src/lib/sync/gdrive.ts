@@ -23,6 +23,13 @@ interface DriveFile {
 
 const FIELDS = 'id,name,md5Checksum,modifiedTime';
 
+/** Up to this size a file goes up in one request; Drive refuses simple/multipart uploads over 5 MB. */
+export const SIMPLE_UPLOAD_LIMIT = 4 * 1024 * 1024;
+/** Bytes per request of a resumable upload; Drive wants a multiple of 256 KiB. */
+export const UPLOAD_CHUNK = 8 * 1024 * 1024;
+/** How often a resumable upload asks where it stands and goes on after a failed chunk. */
+const UPLOAD_RESUMES = 3;
+
 /** A string literal for a Drive query. */
 const quoted = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
@@ -62,7 +69,10 @@ export class GoogleDriveCloud extends AuthorizedClient implements Cloud {
   async put(name: string, text: string): Promise<string> {
     const [current, ...duplicates] = await this.byName(name);
     let written: DriveFile;
-    if (current) {
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.length > SIMPLE_UPLOAD_LIMIT) {
+      written = await this.uploadResumable(name, current?.id, bytes);
+    } else if (current) {
       const res = await this.request(
         `${DRIVE_UPLOAD}/${encodeURIComponent(current.id)}?uploadType=media&fields=${FIELDS}`,
         { method: 'PATCH', headers: { 'Content-Type': 'text/plain' }, body: text },
@@ -87,6 +97,67 @@ export class GoogleDriveCloud extends AuthorizedClient implements Cloud {
 
   async delete(name: string): Promise<void> {
     for (const file of await this.byName(name)) await this.remove(file.id);
+  }
+
+  /**
+   * A large file (an attachment): a resumable upload session, sent in chunks. After a lost
+   * connection or a server error the upload asks Drive how much arrived and goes on from there.
+   */
+  private async uploadResumable(name: string, id: string | undefined, bytes: Uint8Array): Promise<DriveFile> {
+    const total = bytes.length;
+    const metadata = id ? {} : { name, parents: ['appDataFolder'], mimeType: 'text/plain' };
+    const start = await this.request(
+      id
+        ? `${DRIVE_UPLOAD}/${encodeURIComponent(id)}?uploadType=resumable&fields=${FIELDS}`
+        : `${DRIVE_UPLOAD}?uploadType=resumable&fields=${FIELDS}`,
+      {
+        method: id ? 'PATCH' : 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'text/plain',
+          'X-Upload-Content-Length': String(total),
+        },
+        body: JSON.stringify(metadata),
+      },
+    );
+    const session = start.headers.get('Location');
+    if (!session) throw new CloudError(502);
+
+    let offset = 0;
+    let resumes = 0;
+    for (;;) {
+      let res: Response;
+      let resumed = false;
+      try {
+        const end = Math.min(offset + UPLOAD_CHUNK, total);
+        res = await this.request(
+          session,
+          {
+            method: 'PUT',
+            headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${total}` },
+            body: bytes.slice(offset, end),
+          },
+          [308],
+        );
+      } catch (error) {
+        const transient = error instanceof CloudError && (error.status === 0 || error.status >= 500);
+        if (!transient || resumes++ >= UPLOAD_RESUMES) throw error;
+        resumed = true;
+        // Where does the upload stand? (An empty PUT with `*` as the range.)
+        res = await this.request(
+          session,
+          { method: 'PUT', headers: { 'Content-Range': `bytes */${total}` } },
+          [308],
+        );
+      }
+      if (res.status !== 308) return (await res.json()) as DriveFile;
+      // `Range: bytes=0-N` – what Drive has; none means nothing yet.
+      const received = /bytes=0-(\d+)/.exec(res.headers.get('Range') ?? '');
+      const next = received ? Number(received[1]) + 1 : 0;
+      // A chunk that went through but moved nothing on counts as a resume too.
+      if (next <= offset && !resumed && resumes++ >= UPLOAD_RESUMES) throw new CloudError(502);
+      offset = next;
+    }
   }
 
   /** The files with this exact name, newest first. */

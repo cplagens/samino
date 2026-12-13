@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createEntry } from '../src/lib/model';
 import { createJournal, emptySyncState, syncOnce, type LocalStore } from '../src/lib/sync/engine';
-import { DRIVE, DRIVE_UPLOAD, GoogleDriveCloud } from '../src/lib/sync/gdrive';
+import { DRIVE, DRIVE_UPLOAD, GoogleDriveCloud, SIMPLE_UPLOAD_LIMIT, UPLOAD_CHUNK } from '../src/lib/sync/gdrive';
 import { CloudError } from '../src/lib/sync/http';
 import { createDeviceKeys } from '../src/lib/sync/keys';
 import type { SyncItem } from '../src/lib/sync/merge';
@@ -15,15 +15,37 @@ interface FakeFile {
   modifiedTime: string;
 }
 
+const concat = (a: Uint8Array, b: Uint8Array) => {
+  const all = new Uint8Array(a.length + b.length);
+  all.set(a);
+  all.set(b, a.length);
+  return all;
+};
+
 const md5 = (text: string) => createHash('md5').update(text).digest('hex');
 
-/** Drive v3 in memory, enough for the adapter: queries (paged), download, multipart create, update, delete. */
+interface UploadSession {
+  name: string;
+  id?: string;
+  total: number;
+  received: Uint8Array;
+}
+
+/**
+ * Drive v3 in memory, enough for the adapter: queries (paged), download, multipart create, update,
+ * resumable uploads (create and update), delete.
+ */
 class FakeDrive {
   files = new Map<string, FakeFile>();
   requests: { method: string; url: string }[] = [];
   validToken = 't1';
   pageSize = 2;
   failNext: { status: number; retryAfter?: string } | null = null;
+  /** Chunk requests (PUT to a session) that get lost; `keep` bytes of it arrive anyway. */
+  dropChunks: { keep: number }[] = [];
+  /** Largest request body seen, in bytes. */
+  largestBody = 0;
+  sessions = new Map<string, UploadSession>();
   private counter = 0;
 
   /** Adds a file directly (e.g. a duplicate from another device). */
@@ -52,6 +74,54 @@ class FakeDrive {
     }
     if (new Headers(init.headers).get('Authorization') !== `Bearer ${this.validToken}`) return new Response(null, { status: 401 });
     const base = `${url.origin}${url.pathname}`;
+    const size = ArrayBuffer.isView(init.body) ? init.body.byteLength : new TextEncoder().encode(String(init.body ?? '')).length;
+    this.largestBody = Math.max(this.largestBody, size);
+
+    if (url.searchParams.get('uploadType') === 'resumable') {
+      const headers = new Headers(init.headers);
+      const total = Number(headers.get('X-Upload-Content-Length'));
+      expect(headers.get('X-Upload-Content-Type')).toBe('text/plain');
+      const metadata = JSON.parse(String(init.body)) as { name?: string; parents?: string[] };
+      let session: UploadSession;
+      if (method === 'POST' && base === DRIVE_UPLOAD) {
+        expect(metadata.parents).toEqual(['appDataFolder']);
+        session = { name: metadata.name!, total, received: new Uint8Array(0) };
+      } else if (method === 'PATCH') {
+        const file = this.files.get(decodeURIComponent(url.pathname.split('/').pop()!));
+        if (!file) return new Response(null, { status: 404 });
+        session = { name: file.name, id: file.id, total, received: new Uint8Array(0) };
+      } else return new Response(null, { status: 400 });
+      const key = `s${++this.counter}`;
+      this.sessions.set(key, session);
+      return new Response(null, { status: 200, headers: { Location: `${DRIVE_UPLOAD}?upload_id=${key}` } });
+    }
+    if (base === DRIVE_UPLOAD && method === 'PUT') {
+      const session = this.sessions.get(url.searchParams.get('upload_id')!);
+      if (!session) return new Response(null, { status: 404 });
+      const range = new Headers(init.headers).get('Content-Range')!;
+      const chunk = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(range);
+      if (chunk) {
+        const [from, to] = [Number(chunk[1]), Number(chunk[2])];
+        expect(from).toBe(session.received.length); // continues exactly where Drive stands
+        const body = init.body as Uint8Array;
+        expect(body.length).toBe(to - from + 1);
+        const lost = this.dropChunks.shift();
+        if (lost) {
+          session.received = concat(session.received, body.subarray(0, lost.keep));
+          throw new TypeError('Failed to fetch');
+        }
+        session.received = concat(session.received, body);
+      } else expect(range).toBe(`bytes */${session.total}`);
+      if (session.received.length < session.total) {
+        const headers = session.received.length ? { Range: `bytes=0-${session.received.length - 1}` } : undefined;
+        return new Response(null, { status: 308, headers });
+      }
+      const text = new TextDecoder().decode(session.received);
+      const file = session.id ? this.files.get(session.id)! : this.add(session.name, text);
+      file.text = text;
+      file.modifiedTime = this.time();
+      return Response.json(this.meta(file), { status: session.id ? 200 : 201 });
+    }
 
     if (base === DRIVE && method === 'GET') {
       expect(url.searchParams.get('spaces')).toBe('appDataFolder');
@@ -212,6 +282,40 @@ describe('GoogleDriveCloud', () => {
       throw new TypeError('Failed to fetch');
     });
     await expect(offline.get('journal.json')).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('sends large files as a resumable upload in chunks, new and replaced', async () => {
+    const drive = new FakeDrive();
+    const { cloud } = drive.cloud();
+    const small = 'a'.repeat(SIMPLE_UPLOAD_LIMIT);
+    await cloud.put('attachments/s', small);
+    expect(drive.sessions.size).toBe(0);
+
+    const big = 'ä'.repeat(UPLOAD_CHUNK) + 'end'; // 2 bytes a character: three chunks
+    const tag = await cloud.put('attachments/p1', big);
+    expect(drive.sessions.size).toBe(1);
+    expect(drive.largestBody).toBeLessThanOrEqual(UPLOAD_CHUNK);
+    expect(tag).toBe(md5(big));
+    expect(drive.byName('attachments/p1')[0]).toMatchObject({ text: big, parents: ['appDataFolder'] });
+
+    const bigger = big + 'more';
+    drive.add('attachments/p1', 'duplicate');
+    expect(await cloud.put('attachments/p1', bigger)).toBe(md5(bigger));
+    expect(drive.byName('attachments/p1').map((f) => f.text)).toEqual([bigger]);
+    expect(await cloud.get('attachments/p1')).toEqual({ text: bigger, etag: md5(bigger) });
+  });
+
+  it('a resumable upload goes on where Drive stands after a lost chunk, and gives up in the end', async () => {
+    const drive = new FakeDrive();
+    const { cloud } = drive.cloud();
+    const big = 'x'.repeat(UPLOAD_CHUNK * 2 + 5);
+    drive.dropChunks = [{ keep: 1000 }, { keep: 0 }];
+    expect(await cloud.put('attachments/p1', big)).toBe(md5(big));
+    expect(drive.byName('attachments/p1')[0].text).toBe(big);
+
+    drive.dropChunks = Array.from({ length: 10 }, () => ({ keep: 0 }));
+    await expect(cloud.put('attachments/p2', big)).rejects.toMatchObject({ status: 0 });
+    expect(drive.byName('attachments/p2')).toEqual([]);
   });
 
   it('carries a full sync round between two devices', async () => {

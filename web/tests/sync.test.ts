@@ -35,6 +35,7 @@ import {
   type DeviceKeys,
 } from '../src/lib/sync/keys';
 import { fileName, replaces, type SyncItem } from '../src/lib/sync/merge';
+import { CloudError } from '../src/lib/sync/http';
 import { MemoryCloud } from './memory-cloud';
 
 /** The provider, in memory. Every write gets a new etag. */
@@ -471,6 +472,28 @@ describe('attachment sync', () => {
     expect(await b.sync()).toMatchObject({ downloaded: 1, failed: 3 });
     expect([...b.store.files.keys()]).toEqual(['p1']);
     expect(await b.sync()).toMatchObject({ downloaded: 0, failed: 3 });
+  });
+
+  it('a file the provider refuses is counted, the others still go; offline ends the round', async () => {
+    const { cloud, a } = await twoDevices();
+    a.store.files.set('p1', photo('p1', 'big'));
+    a.store.files.set('p2', photo('p2', 'small'));
+    const put = cloud.put.bind(cloud);
+    let offline = false;
+    cloud.put = async (name: string, text: string) => {
+      if (offline) throw new CloudError(0);
+      if (name === 'attachments/p1') throw new CloudError(413);
+      return put(name, text);
+    };
+    expect(await a.sync()).toMatchObject({ uploaded: 1, failed: 1 });
+    expect(cloud.files.has('attachments/p2')).toBe(true);
+    expect(await a.sync()).toMatchObject({ uploaded: 0, failed: 1 });
+
+    offline = true;
+    await expect(a.sync()).rejects.toMatchObject({ status: 0 });
+    offline = false;
+    cloud.put = put;
+    expect(await a.sync()).toMatchObject({ uploaded: 1, failed: 0 });
   });
 
   it('keeps the entry round state and the entry round keeps it', async () => {
