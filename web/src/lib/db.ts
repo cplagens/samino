@@ -3,7 +3,7 @@
 
 import type { Attachment } from './attachments';
 import { nowISO, type JournalEntry, type TrainingSession } from './model';
-import type { JournalSession, LocalStore, SyncState } from './sync/engine';
+import type { AttachmentStore, JournalSession, LocalStore, SyncState } from './sync/engine';
 import type { DeviceKeys } from './sync/keys';
 import { replaces, type SyncItem } from './sync/merge';
 import type { PendingSignIn, PendingStore, Tokens } from './sync/oauth';
@@ -273,6 +273,48 @@ export class Database {
       };
     }
     await done(tx);
+  }
+
+  /**
+   * Stores an attachment that came from another device – unless it was deleted here, or its entry
+   * was (then a tombstone is kept instead, which sync passes on).
+   */
+  async addSyncedAttachment(attachment: Attachment): Promise<void> {
+    const tx = this.db.transaction([ENTRIES, TOMBSTONES, ATTACHMENTS, ATTACHMENT_TOMBSTONES], 'readwrite');
+    const getOwn = tx.objectStore(ATTACHMENT_TOMBSTONES).get(attachment.id);
+    const getEntry = tx.objectStore(ENTRIES).get(attachment.entryId);
+    const getEntryTombstone = tx.objectStore(TOMBSTONES).get(attachment.entryId);
+    getEntryTombstone.onsuccess = () => {
+      if (getOwn.result) return;
+      const entryTombstone = getEntryTombstone.result as Tombstone | undefined;
+      if (!getEntry.result && entryTombstone) {
+        tx.objectStore(ATTACHMENT_TOMBSTONES).put({ id: attachment.id, deletedAt: entryTombstone.deletedAt } satisfies Tombstone);
+      } else {
+        tx.objectStore(ATTACHMENTS).put(attachment);
+      }
+    };
+    await done(tx);
+  }
+
+  /** Deletes attachments that were deleted on another device, keeping their tombstones. */
+  async removeSyncedAttachments(tombstones: Tombstone[]): Promise<void> {
+    const tx = this.db.transaction([ATTACHMENTS, ATTACHMENT_TOMBSTONES], 'readwrite');
+    for (const { id, deletedAt } of tombstones) {
+      tx.objectStore(ATTACHMENTS).delete(id);
+      tx.objectStore(ATTACHMENT_TOMBSTONES).put({ id, deletedAt } satisfies Tombstone);
+    }
+    await done(tx);
+  }
+
+  /** The `AttachmentStore` the sync engine works on. */
+  get attachmentStore(): AttachmentStore {
+    return {
+      ids: () => this.attachmentIds(),
+      tombstones: () => this.allAttachmentTombstones(),
+      get: (id) => this.getAttachment(id),
+      add: (attachment) => this.addSyncedAttachment(attachment),
+      remove: (tombstones) => this.removeSyncedAttachments(tombstones),
+    };
   }
 
   /** The `LocalStore` the sync engine works on. */

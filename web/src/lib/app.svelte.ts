@@ -24,6 +24,7 @@ import {
   rejectPairing,
   requestPairing,
   revealPairing,
+  syncAttachments,
   syncOnce,
   type ApproverPairing,
   type Cloud,
@@ -137,6 +138,11 @@ export class AppState {
       const result = await syncOnce(cloud, db.localStore, journal, state);
       await db.setSyncState(result.state);
       if (result.applied > 0) await this.reload();
+      // Attachments after the entries (they belong to them); an attachment that fails to upload
+      // (offline, provider limit) leaves the entries' progress stored.
+      const files = await syncAttachments(cloud, db.attachmentStore, journal, result.state);
+      await db.setSyncState(files.state);
+      if (files.applied > 0) await this.refreshAttachmentMarks();
       const now = nowISO();
       await db.setMeta(LAST_SYNC, now);
       this.lastSyncAt = now;
@@ -366,7 +372,7 @@ export class AppState {
     this.requestSync();
   }
 
-  // MARK: Attachments (not synced yet: W.A4)
+  // MARK: Attachments
 
   attachmentsOf(entryId: string): Promise<Attachment[]> {
     return this.store.attachmentsOf(entryId);

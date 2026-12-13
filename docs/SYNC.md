@@ -79,6 +79,8 @@ samino/
   pairing/<id>.request|.answer|.reveal   pairing messages (deleted after use)
   entries/<random id>   AES-GCM(JK, entry JSON incl. updatedAt / deleted flag)
   sessions/<random id>  AES-GCM(JK, training session)
+  attachments/<id>      AES-GCM(JK, attachment bytes) – immutable
+  attachments/<id>.deleted   AES-GCM(JK, tombstone) – the content file is then removed
 ```
 
 - One file per entry → small uploads, simple merge, no lost updates when two devices write.

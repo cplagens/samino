@@ -71,6 +71,11 @@ Attachment (src/lib/attachments.ts; store `attachments`, index entryId; DB v3)
   (`motionOf`); the strip hides the video, the viewer plays it on press-and-hold, and deleting the
   photo deletes its video.
 - In the editor, added and removed attachments stay pending until Save (Cancel discards them).
+- Sync (`syncAttachments`, after the entry round): each attachment is one immutable cloud file
+  `attachments/<id>` (the backup's binary record, sealed with `sealBytes`); a delete writes a
+  sealed tombstone `attachments/<id>.deleted` and removes the content file. A delete always wins.
+  The listing alone decides what to transfer, so only missing attachments are downloaded, one at
+  a time. An attachment arriving for an entry deleted here is turned into a tombstone.
 
 ## 4. Security model
 

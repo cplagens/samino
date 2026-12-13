@@ -6,8 +6,12 @@
 //   keys/recovery                journal key wrapped for the recovery code
 //   pairing/<id>.request|.answer|.reveal   pairing messages, deleted afterwards
 //   entries/<id>, sessions/<id>  sealed items (envelope.ts)
+//   attachments/<id>             sealed attachment (binary, immutable)
+//   attachments/<id>.deleted     sealed tombstone of a deleted attachment
 
-import { seal, open } from './envelope';
+import type { Attachment } from '../attachments';
+import { attachmentRecord, readAttachmentRecord } from '../backup';
+import { seal, open, openBytes, sealBytes } from './envelope';
 import {
   SyncError,
   checkNumber,
@@ -351,6 +355,13 @@ export interface SyncState {
 
 export const emptySyncState = (): SyncState => ({ etags: {}, stamps: {} });
 
+/** A new state that keeps what other rounds know (file names outside `prefixes`). */
+function keepOthers(state: SyncState, prefixes: string[]): SyncState {
+  const mine = (name: string) => prefixes.some((p) => name.startsWith(p));
+  const pick = (record: Record<string, string>) => Object.fromEntries(Object.entries(record).filter(([n]) => !mine(n)));
+  return { etags: pick(state.etags), stamps: pick(state.stamps) };
+}
+
 export interface SyncResult {
   state: SyncState;
   downloaded: number;
@@ -374,7 +385,7 @@ export async function syncOnce(
 ): Promise<SyncResult> {
   const files = [...(await cloud.list('entries/')), ...(await cloud.list('sessions/'))];
   const localItems = new Map((await local.items()).map((item) => [fileName(item), item]));
-  const next: SyncState = { etags: {}, stamps: {} };
+  const next = keepOthers(state, ['entries/', 'sessions/']);
   const toApply: SyncItem[] = [];
   const toUpload: SyncItem[] = [];
   const decided = new Set<string>();
@@ -425,4 +436,158 @@ export async function syncOnce(
     next.stamps[name] = itemStamp(item);
   }
   return { state: next, downloaded, applied: toApply.length, uploaded: toUpload.length, failed };
+}
+
+// MARK: Attachments
+//
+// Attachments never change, so the merge is simple: a delete always wins. Each one has two possible
+// files: its content (`attachments/<id>`, written once) and, after a delete, a small tombstone
+// (`attachments/<id>.deleted`); then the content file is removed to free space. The listing alone
+// tells which attachments exist, so a device downloads only content it does not have and never
+// re-reads a photo it holds. Tombstones are read (sealed, so the provider cannot forge one) once
+// per version; their stamps live in SyncState like those of entries.
+
+/** A deleted attachment, kept so that sync can pass the delete on. */
+export interface AttachmentTombstone {
+  id: string;
+  deletedAt: string;
+}
+
+/** The device's attachments; files are loaded one at a time. */
+export interface AttachmentStore {
+  ids(): Promise<string[]>;
+  tombstones(): Promise<AttachmentTombstone[]>;
+  get(id: string): Promise<Attachment | undefined>;
+  /**
+   * Stores an attachment from another device. If it or its entry was deleted here in the meantime,
+   * the store keeps a tombstone instead (which the next round passes on).
+   */
+  add(attachment: Attachment): Promise<void>;
+  /** Deletes attachments here and keeps their tombstones. */
+  remove(tombstones: AttachmentTombstone[]): Promise<void>;
+}
+
+export interface AttachmentSyncResult {
+  state: SyncState;
+  downloaded: number;
+  /** Attachments added or deleted here. */
+  applied: number;
+  uploaded: number;
+  failed: number;
+}
+
+const ATTACHMENTS_PREFIX = 'attachments/';
+const DELETED_SUFFIX = '.deleted';
+const attachmentFile = (id: string) => `${ATTACHMENTS_PREFIX}${id}`;
+const attachmentTombstoneFile = (id: string) => `${ATTACHMENTS_PREFIX}${id}${DELETED_SUFFIX}`;
+
+/** Opens a sealed attachment tombstone that belongs to `name`, else throws `invalidFile`. */
+async function openAttachmentTombstone(session: JournalSession, name: string, text: string): Promise<AttachmentTombstone> {
+  const value = await open(session.key, session.journalId, name, text);
+  if (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.deletedAt === 'string' &&
+    !Number.isNaN(Date.parse(value.deletedAt)) &&
+    name === attachmentTombstoneFile(value.id)
+  ) {
+    return { id: value.id, deletedAt: value.deletedAt };
+  }
+  throw new SyncError('invalidFile');
+}
+
+/**
+ * One attachment round, after `syncOnce` (so the entries are there first). Uploads attachments and
+ * deletes the cloud does not have yet, downloads missing attachments, applies deletes from other
+ * devices. Works through one file at a time, so photos are never all in memory at once.
+ */
+export async function syncAttachments(
+  cloud: Cloud,
+  local: AttachmentStore,
+  session: JournalSession,
+  state: SyncState,
+): Promise<AttachmentSyncResult> {
+  const next = keepOthers(state, [ATTACHMENTS_PREFIX]);
+  const result: AttachmentSyncResult = { state: next, downloaded: 0, applied: 0, uploaded: 0, failed: 0 };
+  const content = new Set<string>();
+  const deletedInCloud = new Map<string, string>();
+
+  for (const file of await cloud.list(ATTACHMENTS_PREFIX)) {
+    const rest = file.name.slice(ATTACHMENTS_PREFIX.length);
+    if (!rest.endsWith(DELETED_SUFFIX)) {
+      content.add(rest);
+      continue;
+    }
+    let stamp = state.etags[file.name] === file.etag ? state.stamps[file.name] : undefined;
+    if (stamp === undefined) {
+      const fetched = await cloud.get(file.name);
+      if (!fetched) continue;
+      try {
+        stamp = (await openAttachmentTombstone(session, file.name, fetched.text)).deletedAt;
+      } catch {
+        result.failed++; // not recorded: tried again next round
+        continue;
+      }
+      result.downloaded++;
+      next.etags[file.name] = fetched.etag;
+    } else {
+      next.etags[file.name] = file.etag;
+    }
+    next.stamps[file.name] = stamp;
+    deletedInCloud.set(rest.slice(0, -DELETED_SUFFIX.length), stamp);
+  }
+
+  // Deletes: from the cloud to here, from here to the cloud; then the content files go.
+  const here = new Set(await local.ids());
+  const toRemove = [...deletedInCloud]
+    .filter(([id]) => here.has(id))
+    .map(([id, deletedAt]) => ({ id, deletedAt }));
+  if (toRemove.length > 0) {
+    await local.remove(toRemove);
+    result.applied += toRemove.length;
+    for (const { id } of toRemove) here.delete(id);
+  }
+  for (const tombstone of await local.tombstones()) {
+    if (deletedInCloud.has(tombstone.id)) continue;
+    const name = attachmentTombstoneFile(tombstone.id);
+    next.etags[name] = await cloud.put(name, await seal(session.key, session.journalId, name, tombstone));
+    next.stamps[name] = tombstone.deletedAt;
+    deletedInCloud.set(tombstone.id, tombstone.deletedAt);
+    result.uploaded++;
+  }
+  for (const id of content) {
+    if (deletedInCloud.has(id)) await cloud.delete(attachmentFile(id));
+  }
+
+  // New attachments here go up, one at a time.
+  for (const id of here) {
+    if (content.has(id) || deletedInCloud.has(id)) continue;
+    const attachment = await local.get(id);
+    if (!attachment) continue; // deleted in between
+    const name = attachmentFile(id);
+    await cloud.put(name, await sealBytes(session.key, session.journalId, name, attachmentRecord(attachment)));
+    result.uploaded++;
+  }
+
+  // Attachments of other devices come down, one at a time.
+  for (const id of content) {
+    if (here.has(id) || deletedInCloud.has(id)) continue;
+    const name = attachmentFile(id);
+    const fetched = await cloud.get(name);
+    if (!fetched) continue;
+    let attachment: Attachment | null = null;
+    try {
+      attachment = readAttachmentRecord(await openBytes(session.key, session.journalId, name, fetched.text));
+    } catch {
+      attachment = null;
+    }
+    if (!attachment || attachment.id !== id) {
+      result.failed++; // left alone, tried again next round
+      continue;
+    }
+    await local.add(attachment);
+    result.downloaded++;
+    result.applied++;
+  }
+  return result;
 }

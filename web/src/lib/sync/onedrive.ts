@@ -64,7 +64,7 @@ export class OneDriveCloud extends AuthorizedClient implements Cloud {
   }
 
   async put(name: string, text: string): Promise<string> {
-    // Simple upload (files stay far below 4 MB); missing parent folders are created by Graph.
+    // Simple upload (Graph takes up to 250 MB this way); missing parent folders are created by Graph.
     const res = await this.request(`${APP_FOLDER}:/${itemPath(name)}:/content`, {
       method: 'PUT',
       headers: { 'Content-Type': 'text/plain' },

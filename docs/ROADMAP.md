@@ -39,7 +39,8 @@ files as name + size). Encrypted in backup and sync like the entries.
   saves the Live Photo as a video in Photos, since web pickers deliver only the still) are paired
   and the video plays on press-and-hold of the photo
 - [x] W.A3 Backup format with attachments (old backups stay readable, restore merges) and export
-- [ ] W.A4 Sync: attachments as immutable sealed files `attachments/<id>` + tombstones (after W.2)
+- [ ] W.A4 Sync: attachments as immutable sealed files `attachments/<id>` + tombstones – built;
+  open: Google Drive resumable upload for files over 5 MB, test on devices
 
 ## Later
 

@@ -128,7 +128,8 @@ export async function createBackupBlob(
   });
 }
 
-function attachmentRecord(a: Attachment): Uint8Array<ArrayBuffer> {
+/** One attachment as bytes: [u32 meta length][meta JSON][data][thumbnail] (also used by sync). */
+export function attachmentRecord(a: Attachment): Uint8Array<ArrayBuffer> {
   const thumbnail = a.thumbnail ?? new ArrayBuffer(0);
   const meta = new TextEncoder().encode(
     JSON.stringify({
@@ -243,8 +244,11 @@ function parseHeaderV2(line: string): HeaderV2 | null {
   return header as unknown as HeaderV2;
 }
 
-/** Unpacks one attachment record; null when its metadata is not usable (skipped, not fatal). */
-function readAttachmentRecord(bytes: Uint8Array): Attachment | null {
+/**
+ * Unpacks one attachment record; null when its metadata is not usable (skipped, not fatal);
+ * throws BackupError('invalidFile') when the bytes are cut off or damaged.
+ */
+export function readAttachmentRecord(bytes: Uint8Array): Attachment | null {
   if (bytes.length < 4) throw new BackupError('invalidFile');
   const metaLength = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
   let meta: unknown;

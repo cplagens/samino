@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEntry, type JournalEntry, type TrainingSession } from '../src/lib/model';
-import { PAD_BLOCK, open, seal } from '../src/lib/sync/envelope';
+import { PAD_BLOCK, open, openBytes, seal, sealBytes } from '../src/lib/sync/envelope';
+import type { Attachment } from '../src/lib/attachments';
 import {
   answerPairing,
   approvePairing,
@@ -14,7 +15,10 @@ import {
   rejectPairing,
   requestPairing,
   revealPairing,
+  syncAttachments,
   syncOnce,
+  type AttachmentStore,
+  type AttachmentTombstone,
   type Cloud,
   type JournalSession,
   type LocalStore,
@@ -341,5 +345,142 @@ describe('sync', () => {
     expect(b.local.entry('moved')).toBeUndefined();
     expect(await b.sync(cloud)).toMatchObject({ applied: 0, failed: 2 });
     expect(cloud.files.has('entries/junk')).toBe(true);
+  });
+});
+
+describe('binary envelope', () => {
+  it('round-trips bytes and opens only in its own place', async () => {
+    const key = await createJournalKey();
+    const bytes = new Uint8Array([0, 1, 2, 250, 255]);
+    const sealed = await sealBytes(key, 'j', 'attachments/a', bytes);
+    expect([...(await openBytes(key, 'j', 'attachments/a', sealed))]).toEqual([...bytes]);
+    await expectCode(openBytes(key, 'j', 'attachments/b', sealed), 'invalidFile');
+    await expectCode(openBytes(key, 'k', 'attachments/a', sealed), 'invalidFile');
+    // A binary file is never read as JSON, nor JSON as binary.
+    await expectCode(open(key, 'j', 'attachments/a', sealed), 'invalidFile');
+    await expectCode(openBytes(key, 'j', 'x', await seal(key, 'j', 'x', { a: 1 })), 'invalidFile');
+  });
+});
+
+/** One device's attachments in memory, like the IndexedDB store (entry deletes left out). */
+class MemoryAttachments implements AttachmentStore {
+  files = new Map<string, Attachment>();
+  deleted = new Map<string, string>();
+  loads = 0;
+  async ids() {
+    return [...this.files.keys()];
+  }
+  async tombstones(): Promise<AttachmentTombstone[]> {
+    return [...this.deleted].map(([id, deletedAt]) => ({ id, deletedAt }));
+  }
+  async get(id: string) {
+    this.loads++;
+    return this.files.get(id);
+  }
+  async add(a: Attachment) {
+    if (!this.deleted.has(a.id)) this.files.set(a.id, a);
+  }
+  async remove(tombstones: AttachmentTombstone[]) {
+    for (const { id, deletedAt } of tombstones) {
+      this.files.delete(id);
+      this.deleted.set(id, deletedAt);
+    }
+  }
+}
+
+function photo(id: string, text: string): Attachment {
+  const data = new TextEncoder().encode(text).buffer as ArrayBuffer;
+  return { id, entryId: 'e1', name: `${id}.jpg`, type: 'image/jpeg', size: data.byteLength, created: at(0), data, width: 4, height: 3 };
+}
+
+describe('attachment sync', () => {
+  async function twoDevices() {
+    const cloud = new MemoryCloud();
+    const keysA = await createDeviceKeys();
+    const { session, recoveryCode } = await createJournal(cloud, keysA, 'A');
+    const keysB = await createDeviceKeys();
+    const sessionB = await joinWithRecoveryCode(cloud, keysB, 'B', recoveryCode);
+    const device = (s: JournalSession) => {
+      const d = {
+        session: s,
+        state: emptySyncState(),
+        store: new MemoryAttachments(),
+        async sync() {
+          const result = await syncAttachments(cloud, d.store, s, d.state);
+          d.state = result.state;
+          return result;
+        },
+      };
+      return d;
+    };
+    return { cloud, a: device(session), b: device(sessionB) };
+  }
+
+  it('carries attachments and deletes; content is read only when missing', async () => {
+    const { cloud, a, b } = await twoDevices();
+    a.store.files.set('p1', photo('p1', 'Sonnenaufgang'));
+    a.store.files.set('p2', photo('p2', 'Meer'));
+
+    expect(await a.sync()).toMatchObject({ uploaded: 2, downloaded: 0, failed: 0 });
+    const all = [...cloud.files.values()].map((f) => f.text).join('\n');
+    expect(all).not.toContain('Sonnenaufgang');
+    expect(all).not.toContain('p1.jpg');
+
+    expect(await b.sync()).toMatchObject({ downloaded: 2, applied: 2, uploaded: 0 });
+    const copy = b.store.files.get('p1')!;
+    expect(new TextDecoder().decode(copy.data)).toBe('Sonnenaufgang');
+    expect(copy).toMatchObject({ name: 'p1.jpg', type: 'image/jpeg', entryId: 'e1', width: 4, height: 3 });
+
+    // Nothing changed: no file is loaded, read or written.
+    a.store.loads = 0;
+    expect(await a.sync()).toMatchObject({ downloaded: 0, uploaded: 0, applied: 0 });
+    expect(await b.sync()).toMatchObject({ downloaded: 0, uploaded: 0, applied: 0 });
+    expect(a.store.loads).toBe(0);
+
+    // B deletes p1: a tombstone goes up, the content file is removed, A deletes its copy.
+    await b.store.remove([{ id: 'p1', deletedAt: at(5) }]);
+    expect(await b.sync()).toMatchObject({ uploaded: 1 });
+    expect(cloud.files.has('attachments/p1')).toBe(false);
+    expect(cloud.files.has('attachments/p1.deleted')).toBe(true);
+    expect(await a.sync()).toMatchObject({ downloaded: 1, applied: 1, uploaded: 0 });
+    expect([...a.store.files.keys()]).toEqual(['p2']);
+    expect(a.store.deleted.get('p1')).toBe(at(5));
+    expect(await a.sync()).toMatchObject({ downloaded: 0, uploaded: 0, applied: 0 });
+  });
+
+  it('a delete reaches a device that still holds the photo', async () => {
+    const { cloud, a, b } = await twoDevices();
+    a.store.files.set('p1', photo('p1', 'x'));
+    await a.sync();
+    await b.sync();
+    await a.store.remove([{ id: 'p1', deletedAt: at(9) }]);
+    await a.sync();
+    await b.sync();
+    expect(b.store.files.size).toBe(0);
+    expect([...cloud.files.keys()].filter((n) => n.startsWith('attachments/'))).toEqual(['attachments/p1.deleted']);
+  });
+
+  it('leaves damaged attachments alone and keeps trying them', async () => {
+    const { cloud, a, b } = await twoDevices();
+    a.store.files.set('p1', photo('p1', 'x'));
+    await a.sync();
+    await cloud.put('attachments/p9', await sealBytes(await createJournalKey(), 'other', 'attachments/p9', new Uint8Array(8)));
+    // A file moved to another name does not open there.
+    await cloud.put('attachments/p8', cloud.files.get('attachments/p1')!.text);
+    await cloud.put('attachments/p7.deleted', 'not sealed');
+    expect(await b.sync()).toMatchObject({ downloaded: 1, failed: 3 });
+    expect([...b.store.files.keys()]).toEqual(['p1']);
+    expect(await b.sync()).toMatchObject({ downloaded: 0, failed: 3 });
+  });
+
+  it('keeps the entry round state and the entry round keeps it', async () => {
+    const { cloud, a } = await twoDevices();
+    await a.store.remove([{ id: 'p1', deletedAt: at(1) }]);
+    const state = { etags: { 'entries/e1': 'x' }, stamps: { 'entries/e1': at(0) } };
+    const files = await syncAttachments(cloud, a.store, a.session, state);
+    expect(files.state.etags['entries/e1']).toBe('x');
+    expect(files.state.stamps['attachments/p1.deleted']).toBe(at(1));
+    const entries = await syncOnce(cloud, new MemoryLocal(), a.session, files.state);
+    expect(entries.state.stamps['attachments/p1.deleted']).toBe(at(1));
   });
 });

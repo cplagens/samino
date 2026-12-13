@@ -27,6 +27,7 @@
 
   $effect(() => {
     let current = true;
+    void app.withAttachments; // reload when a sync added or removed attachments
     app.attachmentsOf(id).then((list) => current && (attachments = list));
     return () => (current = false);
   });

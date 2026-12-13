@@ -163,6 +163,32 @@ describe('Database', () => {
     db.close();
   });
 
+  it('stores synced attachments unless they or their entry were deleted here', async () => {
+    const db = await Database.open('attach-synced', new IDBFactory());
+    const kept = createEntry({ body: 'mit Foto' });
+    const gone = createEntry({ body: 'gelöscht' });
+    await db.putEntry(kept);
+    await db.putEntry(gone);
+    await db.deleteEntry(gone.id, '2026-12-13T12:00:00.000Z');
+    await db.deleteAttachment('x', '2026-12-13T12:30:00.000Z');
+
+    await db.attachmentStore.add(attachment('a', kept.id, '2026-12-13T10:00:00.000Z'));
+    await db.attachmentStore.add(attachment('b', gone.id, '2026-12-13T10:00:00.000Z'));
+    await db.attachmentStore.add(attachment('x', kept.id, '2026-12-13T10:00:00.000Z'));
+    // An entry that has not arrived yet (no tombstone either) still gets its attachment.
+    await db.attachmentStore.add(attachment('c', 'later', '2026-12-13T10:00:00.000Z'));
+    expect((await db.attachmentIds()).sort()).toEqual(['a', 'c']);
+    expect((await db.allAttachmentTombstones()).sort((p, q) => p.id.localeCompare(q.id))).toEqual([
+      { id: 'b', deletedAt: '2026-12-13T12:00:00.000Z' },
+      { id: 'x', deletedAt: '2026-12-13T12:30:00.000Z' },
+    ]);
+
+    await db.attachmentStore.remove([{ id: 'a', deletedAt: '2026-12-13T13:00:00.000Z' }]);
+    expect(await db.attachmentIds()).toEqual(['c']);
+    expect((await db.allAttachmentTombstones()).map((t) => t.id).sort()).toEqual(['a', 'b', 'x']);
+    db.close();
+  });
+
   it('deletes write a tombstone; saving the entry again removes it', async () => {
     const db = await Database.open('tomb', new IDBFactory());
     const entry = createEntry({ body: 'weg' });
