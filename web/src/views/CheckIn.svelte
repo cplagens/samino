@@ -13,7 +13,7 @@
 
   const prompts = $derived(template.sections.flatMap((s) => s.prompts));
   let texts = $state<Record<string, string>>({});
-  /** Yes/no answers; an untouched switch is saved as "no", like in the iOS app. */
+  /** Yes/no answers; an untouched switch is saved as "no". */
   let checks = $state<Record<string, boolean>>({});
   let mood = $state<number | null>(null);
   let note = $state('');

@@ -1,5 +1,4 @@
-// Prompts, trainings and crisis lines – the same content as the iOS app (CheckInTemplate.swift,
-// TrainingCatalog.swift, CrisisHelpView.swift). Texts are English source strings; the UI translates
+// Prompts, trainings and crisis lines. Texts are English source strings; the UI translates
 // them with t() (see i18n.ts). Ids are stored with answers: never rename an existing id.
 
 import type { EntryKind } from './model';
@@ -73,7 +72,7 @@ export function checkInTemplate(kind: string): CheckInTemplate | undefined {
   return CHECK_INS.find((t) => t.kind === kind);
 }
 
-/** Morning until 15:00, evening after – like the iOS app. */
+/** Morning until 15:00, evening after. */
 export function suggestedCheckIn(date = new Date()): 'morning' | 'evening' {
   return date.getHours() < 15 ? 'morning' : 'evening';
 }

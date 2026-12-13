@@ -1,5 +1,4 @@
-/* Samino – calm, warm, iOS-like look. Accent colour from the iOS app (AccentColor), slightly darkened in
-   light mode so text and buttons meet WCAG contrast. */
+/* Samino – calm, warm, iOS-like look. Accent colour slightly darkened in light mode so text and buttons meet WCAG contrast. */
 
 :root {
   color-scheme: light dark;

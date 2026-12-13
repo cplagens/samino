@@ -102,9 +102,8 @@ samino/
 | What we must set up | OAuth client id in Google Cloud (free; verification for the scope) | App registration in Entra ID (free) | **Apple Developer Program (99 €/year)**, CloudKit container, Apple's CloudKit JS script |
 | Login in the app | about every hour again (Google gives web apps no refresh token) – usually silent | refresh token for SPAs, about 24 h | Apple ID sign-in |
 
-**Recommendation:** start with **OneDrive and Google Drive**. **iCloud** only with the native iOS app
-(CloudKit there is free with the developer account and needs no sign-in); for the web app on
-iPhone, the existing backup file in iCloud Drive (manual) stays the iCloud path.
+**Recommendation:** start with **OneDrive and Google Drive**. **iCloud** (CloudKit JS) needs the paid
+Apple Developer Program; for now, the backup file in iCloud Drive (manual) stays the iCloud path.
 
 ## Risks to check first (prototype before building)
 
@@ -124,12 +123,11 @@ iPhone, the existing backup file in iCloud Drive (manual) stays the iCloud path.
 2. OneDrive adapter + sign-in prototype on iPhone, Android, Windows.
 3. Google Drive adapter.
 4. Device list, remove device / key rotation, recovery code sheet.
-5. Native iOS app: CloudKit with the same format.
 
 ## Decisions (2026-12-13)
 
 1. Sync is allowed as an **opt-in exception** to "no network calls": off by default, only to the
    provider the user turned on, end-to-end encrypted. README, privacy note and rules get updated
    when it ships.
-2. Start with **OneDrive and Google Drive**; iCloud later in the native iOS app (CloudKit).
+2. Start with **OneDrive and Google Drive**; iCloud (CloudKit JS) only if ever needed.
 3. The **recovery code is mandatory** when turning sync on (confirmed by typing back a group).

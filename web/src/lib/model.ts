@@ -1,5 +1,4 @@
-// Data model – mirrors the iOS app (Samino/Core/Models) so a later import/export between the two
-// stays simple. Dates are ISO-8601 strings, ids are UUID strings.
+// Data model. Dates are ISO-8601 strings, ids are UUID strings.
 
 export type EntryKind = 'free' | 'morning' | 'evening' | 'training';
 

@@ -1,13 +1,13 @@
 # Samino – Web app
 
-The same journal as an installable web app (PWA) in [`web/`](../web). It runs on iPhone, iPad,
-Android and desktop browsers, needs no Apple Developer Program membership and no server: the host
+Samino is an installable web app (PWA) in [`web/`](../web). It runs on iPhone, iPad, Android and
+desktop browsers, needs no app store and no server: the host
 only delivers static files, every entry stays in the browser storage of the device.
 
 ## What it does
 
 - Journal: free notes with title, mood and editable time; list grouped by day; edit, delete
-- Morning and evening check-ins with the same prompts and prompt ids as the iOS app
+- Morning and evening check-ins (prompt ids are stable)
 - Search over text and answers, filter by kind
 - Trainings "Feeling safe" and "Resilience": mark exercises as done, write a training note
 - Read-aloud (system voices) and share an entry as text
@@ -77,8 +77,8 @@ web/
   src/
     App.svelte                 Router outlet, tab bar, privacy cover, update banner
     lib/
-      model.ts                 Data model (mirrors Samino/Core/Models), grouping, plain text
-      content.ts               Check-in prompts, trainings, moods, crisis lines (same ids as iOS)
+      model.ts                 Data model, grouping, plain text
+      content.ts               Check-in prompts, trainings, moods, crisis lines (stable ids)
       db.ts                    IndexedDB (versioned schema, upgrade steps instead of resets)
       app.svelte.ts            App state, write-through to IndexedDB
       backup.ts                Encrypted backup format, validation, merge

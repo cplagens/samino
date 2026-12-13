@@ -1,4 +1,4 @@
-// Development language English (like the iOS String Catalog), German complete (informal "du").
+// Development language English, German complete (informal "du").
 // Keys are the English source strings. tests/i18n.test.ts fails when a string passed to t() has no German text.
 
 export type Lang = 'de' | 'en';

@@ -1,6 +1,6 @@
 // Encrypted backup file (.samino): JSON with the entries, encrypted with AES-GCM (256 bit) under a
 // key derived from a passphrase with PBKDF2-SHA-256. Without the passphrase the file is unreadable –
-// so it can live in iCloud Drive or any other place. Same plan as the iOS app (ROADMAP step 2.2).
+// so it can live in iCloud Drive or any other place.
 
 import { ENTRY_KINDS, type EntryKind, type JournalEntry, type PromptAnswer, type TrainingSession } from './model';
 

@@ -50,7 +50,7 @@ describe('content', () => {
     expect(suggestedCheckIn(new Date(2026, 11, 11, 15))).toBe('evening');
   });
 
-  it('keeps the prompt ids of the iOS app', () => {
+  it('keeps the stable prompt ids', () => {
     const ids = ['morning', 'evening'].flatMap((k) => checkInTemplate(k)!.sections.flatMap((s) => s.prompts.map((p) => p.id)));
     expect(ids).toEqual([
       'morning.lookForward',

@@ -1,7 +1,7 @@
 {
   "name": "samino-web",
   "private": true,
-  "version": "0.1.7",
+  "version": "0.1.8",
   "type": "module",
   "description": "Samino – Safe Mind Notes as an installable web app. All entries stay on the device.",
   "license": "Apache-2.0",

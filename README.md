@@ -9,11 +9,11 @@
   <a href="https://cplagens.github.io/samino/"><strong>Open the web app →</strong></a>
 </p>
 
-- Free notes with timestamp, mood, (soon) dictation and images; read-aloud
+- Free notes with timestamp and mood; read-aloud
 - Morning check-in: what can I look forward to, what am I grateful for, are my basic needs met
 - Evening check-in: what went well today, what can I be proud of
 - Trainings for safety and resilience
-- App lock with Face ID, search, encrypted backup and export (planned)
+- Search, encrypted backup, Markdown export
 - Everything stays on the device: no account, no tracking, no ads
 
 Samino is a journal, not a medical product. If you are in crisis, contact your local emergency
@@ -44,14 +44,20 @@ the browser on your own device. After the first visit it also works offline.
 shows the right steps for your browser). Firefox on the computer cannot install web apps – there,
 Samino runs in a normal tab and backups matter even more.
 
-Not (yet) in the web app: app lock with Face ID, reminders, images. The source is in
-[`web/`](web); details, limits and setup: [docs/WEB.md](docs/WEB.md).
+Not (yet) in the web app: app lock, reminders, attachments.
 
-## Build
+## Development
 
-Xcode 27, iOS 26 SDK. Open `Samino.xcodeproj`, choose your team under *Signing & Capabilities*,
-run. `scripts/check.sh` builds and runs the tests on the simulator.
+Svelte 5 + TypeScript + Vite, source in [`web/`](web):
 
+```sh
+cd web
+npm install
+npm run dev     # http://localhost:5173
+npm test
+```
+
+Details, limits and publishing: [docs/WEB.md](docs/WEB.md) ·
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## License
