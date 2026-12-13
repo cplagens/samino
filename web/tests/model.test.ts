@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkInTemplate, suggestedCheckIn } from '../src/lib/content';
-import { createEntry, dayKey, groupByDay, hasContent, plainText, searchText } from '../src/lib/model';
+import { createEntry, dayKey, groupByDay, hasContent, matchesSearch, plainText, searchText } from '../src/lib/model';
 import { parseRoute } from '../src/lib/router.svelte';
 
 describe('model', () => {
@@ -24,6 +24,21 @@ describe('model', () => {
       answers: [{ promptId: 'p', promptText: 'Frage', order: 0, text: 'Sonne', checked: null }],
     });
     expect(searchText(entry)).toBe('wald\nspaziergang\nsonne');
+  });
+
+  it('searches words and dates', () => {
+    const entry = createEntry({ body: 'Spaziergang in der Sonne', createdAt: new Date(2026, 11, 13, 20).toISOString() });
+    const hit = (query: string) => matchesSearch(entry, query.toLowerCase().split(/\s+/).filter(Boolean));
+    expect(hit('sonne spazier')).toBe(true);
+    expect(hit('sonne regen')).toBe(false);
+    for (const q of ['2026', '2026-12', '2026-12-13', '13.12.', '13.12.2026', 'Dezember', 'dez', 'December', 'Sonntag', 'sunday'])
+      expect(hit(q), q).toBe(true);
+    for (const q of ['2025', '2026-11', '14.12.', 'November', 'Montag', '12', 'mo'])
+      expect(hit(q), q).toBe(false);
+    expect(hit('Dezember Sonne')).toBe(true);
+    const early = createEntry({ createdAt: new Date(2026, 0, 3, 9).toISOString() });
+    expect(matchesSearch(early, ['3.1.2026'])).toBe(true);
+    expect(matchesSearch(early, ['03.01.'])).toBe(true);
   });
 
   it('renders plain text with yes/no answers in order', () => {

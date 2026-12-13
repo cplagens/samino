@@ -4,7 +4,7 @@
   import { app } from '../lib/app.svelte';
   import { formatDay, t } from '../lib/i18n';
   import { kindTitle } from '../lib/kinds';
-  import { ENTRY_KINDS, groupByDay, searchText, type EntryKind } from '../lib/model';
+  import { ENTRY_KINDS, groupByDay, matchesSearch, type EntryKind } from '../lib/model';
 
   let query = $state('');
   let kind = $state<EntryKind | 'all'>('all');
@@ -15,8 +15,7 @@
       ? []
       : app.entries.filter((entry) => {
           if (kind !== 'all' && entry.kind !== kind) return false;
-          const haystack = searchText(entry);
-          return terms.every((term) => haystack.includes(term));
+          return matchesSearch(entry, terms);
         }),
   );
   const groups = $derived(groupByDay(results));
@@ -41,10 +40,23 @@
   </div>
 </div>
 
+{#snippet help()}
+  <section class="help" aria-label={t('How to search')}>
+    <h2>{t('How to search')}</h2>
+    <ul>
+      <li>{t('Words: finds notes and check-in answers that contain all words, e.g. “walk sun”.')}</li>
+      <li>{t('Date: a day like 13.12.2026 or 13.12., a month like 2026-12 or a year like 2026.')}</li>
+      <li>{t('Month or weekday: e.g. “December” or “Sunday”.')}</li>
+      <li>{t('Combine them, e.g. “December sun”, and tap a type to show only notes or check-ins.')}</li>
+    </ul>
+  </section>
+{/snippet}
+
 {#if !active}
-  <div class="empty"><p>{t('Find words in notes and check-in answers.')}</p></div>
+  {@render help()}
 {:else if results.length === 0}
-  <div class="empty"><p>{t('No results')}</p></div>
+  <div class="empty no-results"><p>{t('No results')}</p></div>
+  {@render help()}
 {:else}
   {#each groups as group (group.day)}
     <h2 class="group-title">{formatDay(group.day)}</h2>
@@ -83,6 +95,28 @@
     background: var(--fill);
     color: var(--text);
     font-size: 14px;
+  }
+  .help {
+    margin: 16px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--secondary);
+    font-size: 15px;
+  }
+  .help h2 {
+    margin: 0 0 6px;
+    color: var(--text);
+    font-size: 17px;
+  }
+  .help ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+  }
+  .no-results {
+    padding-bottom: 0;
   }
   .chip.selected {
     background: var(--accent);

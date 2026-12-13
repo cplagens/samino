@@ -72,6 +72,50 @@ export function searchText(entry: JournalEntry): string {
     .toLowerCase();
 }
 
+const DATE_LOCALES = ['en-GB', 'de-DE'];
+
+/**
+ * The entry's local date as searchable words: ISO (2026-12-13), day.month.year with and without
+ * leading zeros (13.12.2026, 3.1.2026 / 03.01.2026), year, and month and weekday names in English
+ * and German.
+ */
+export function dateWords(iso: string): { numbers: string[]; names: string[] } {
+  const d = new Date(iso);
+  const day = d.getDate();
+  const month = d.getMonth() + 1;
+  const year = d.getFullYear();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const numbers = [dayKey(iso), `${day}.${month}.${year}`, `${pad(day)}.${pad(month)}.${year}`];
+  const names = DATE_LOCALES.flatMap((locale) => [
+    new Intl.DateTimeFormat(locale, { month: 'long' }).format(d).toLowerCase(),
+    new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(d).toLowerCase(),
+  ]);
+  return { numbers, names };
+}
+
+/**
+ * Does one lower-cased search term match the entry's date? Dates: a year (2026), ISO prefixes
+ * (2026-12, 2026-12-13), day.month (13.12., 13.12.2026); names: month or weekday, from 3 letters
+ * (dez, december, montag). Bare short numbers ("12") only match text.
+ */
+export function matchesDate(term: string, words: { numbers: string[]; names: string[] }): boolean {
+  if (/^\d{4}$/.test(term)) return words.numbers[0].startsWith(term);
+  if (/^\d[\d.-]*[.-][\d.-]*$/.test(term)) return words.numbers.some((n) => n.startsWith(term));
+  if (/^\p{L}{3,}$/u.test(term)) return words.names.some((n) => n.startsWith(term));
+  return false;
+}
+
+/** Every term is found in the entry's text or matches its date (see `matchesDate`). */
+export function matchesSearch(entry: JournalEntry, terms: string[]): boolean {
+  const text = searchText(entry);
+  let words: ReturnType<typeof dateWords> | undefined;
+  return terms.every((term) => {
+    if (text.includes(term)) return true;
+    words ??= dateWords(entry.createdAt);
+    return matchesDate(term, words);
+  });
+}
+
 /** Answers in the order they were asked. */
 export function sortedAnswers(entry: JournalEntry): PromptAnswer[] {
   return [...entry.answers].sort((a, b) => a.order - b.order);

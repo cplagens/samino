@@ -74,7 +74,14 @@ export const de: Record<string, string> = {
 
   // Search
   'Search entries': 'Einträge durchsuchen',
-  'Find words in notes and check-in answers.': 'Finde Wörter in Notizen und Check-in-Antworten.',
+  'How to search': 'So kannst du suchen',
+  'Words: finds notes and check-in answers that contain all words, e.g. “walk sun”.':
+    'Wörter: findet Notizen und Check-in-Antworten, die alle Wörter enthalten, z. B. „Spaziergang Sonne“.',
+  'Date: a day like 13.12.2026 or 13.12., a month like 2026-12 or a year like 2026.':
+    'Datum: ein Tag wie 13.12.2026 oder 13.12., ein Monat wie 2026-12 oder ein Jahr wie 2026.',
+  'Month or weekday: e.g. “December” or “Sunday”.': 'Monat oder Wochentag: z. B. „Dezember“ oder „Sonntag“.',
+  'Combine them, e.g. “December sun”, and tap a type to show only notes or check-ins.':
+    'Kombinieren geht auch, z. B. „Dezember Sonne“. Tippe auf eine Art, um nur Notizen oder Check-ins zu zeigen.',
   All: 'Alle',
   'No results': 'Keine Treffer',
 
