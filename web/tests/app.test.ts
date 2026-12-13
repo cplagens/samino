@@ -5,8 +5,10 @@ import { Database } from '../src/lib/db';
 import { createEntry } from '../src/lib/model';
 import { createJournal } from '../src/lib/sync/engine';
 import { createDeviceKeys, SyncError } from '../src/lib/sync/keys';
-import { CloudError } from '../src/lib/sync/onedrive';
-import type { OAuthConfig } from '../src/lib/sync/oauth';
+import { GoogleDriveCloud } from '../src/lib/sync/gdrive';
+import { CloudError } from '../src/lib/sync/http';
+import { OneDriveCloud } from '../src/lib/sync/onedrive';
+import { googleDriveConfig, type OAuthConfig } from '../src/lib/sync/oauth';
 import { MemoryCloud } from './memory-cloud';
 
 async function device(name: string) {
@@ -80,6 +82,50 @@ describe('AppState sync setup', () => {
     expect(b.app.entries.map((e) => e.body)).toEqual(['Ein ruhiger Morgen.']);
   });
 
+  it('pairs a second device after both confirmed the same check number', async () => {
+    const cloud = new MemoryCloud();
+    const a = await device('pair-a');
+    await a.app.createSyncJournal(cloud, 'Phone');
+    await a.app.saveEntry(createEntry({ body: 'Ein heller Tag.' }));
+    await a.app.syncQuietly(cloud);
+    expect(await a.app.answerDevicePairing(cloud)).toBeNull();
+
+    const b = await device('pair-b');
+    expect(await b.app.connectCloud(cloud)).toBe('locked');
+    const request = await b.app.requestDevicePairing(cloud);
+    expect(await b.app.newDeviceCheckNumber(cloud, request)).toBeNull();
+
+    const answer = await a.app.answerDevicePairing(cloud);
+    expect(answer).not.toBeNull();
+    expect(await a.app.approverCheckNumber(cloud, answer!)).toBeNull();
+    const numberB = await b.app.newDeviceCheckNumber(cloud, request);
+    const numberA = await a.app.approverCheckNumber(cloud, answer!);
+    expect(numberB).toMatch(/^\d{3} \d{3}$/);
+    expect(numberA).toBe(numberB);
+
+    expect(await b.app.finishDevicePairing(cloud, 'Laptop', request)).toBe(false);
+    expect(b.app.syncJoined).toBe(false);
+    await a.app.approveDevice(cloud, answer!);
+    expect(await b.app.finishDevicePairing(cloud, 'Laptop', request)).toBe(true);
+    expect(b.app.syncJoined).toBe(true);
+    expect(await cloud.list('pairing/')).toEqual([]);
+    await b.app.syncQuietly(cloud);
+    expect(b.app.entries.map((e) => e.body)).toEqual(['Ein heller Tag.']);
+  });
+
+  it('removes a pairing request when the user says no', async () => {
+    const cloud = new MemoryCloud();
+    const a = await device('no-a');
+    await a.app.createSyncJournal(cloud, 'Phone');
+    const b = await device('no-b');
+    const request = await b.app.requestDevicePairing(cloud);
+    const answer = await a.app.answerDevicePairing(cloud);
+    await a.app.cancelPairing(cloud, answer!.request.requestId);
+    expect(await cloud.list('pairing/')).toEqual([]);
+    expect(await a.app.answerDevicePairing(cloud)).toBeNull();
+    expect(request.requestId).toBe(answer!.request.requestId);
+  });
+
   it('turns sync off without touching entries and joins again with its own key', async () => {
     const cloud = new MemoryCloud();
     const { app, db } = await device('a');
@@ -135,6 +181,7 @@ describe('AppState sync setup', () => {
 
 describe('AppState cloud sign-in', () => {
   const config: OAuthConfig = {
+    provider: 'onedrive',
     clientId: 'client-1',
     endpoint: 'https://login.example/oauth2/v2.0',
     scopes: ['Files.ReadWrite.AppFolder', 'offline_access'],
@@ -194,6 +241,38 @@ describe('AppState cloud sign-in', () => {
     await app.completeCloudSignIn(config, new URL(`https://app.example/samino/?error=access_denied&state=${state}`));
     expect(app.signInError).toBe('access_denied');
     expect(await db.getCloudTokens()).toBeUndefined();
+  });
+
+  it('signs in to the provider the user chose and hands out its cloud', async () => {
+    const google = googleDriveConfig('https://app.example/samino/', 'g-client')!;
+    const { app, db } = await device('g');
+    expect(await app.providerCloud([google, config])).toBeNull();
+
+    const authorize = new URL(await app.beginCloudSignIn(google));
+    const state = authorize.searchParams.get('state');
+    const redirect = new URL(`https://app.example/samino/#state=${state}&access_token=g1&expires_in=3599`);
+    expect(await app.completeCloudSignIn([google, config], redirect)).toBe(true);
+    expect(app.signInError).toBeNull();
+    expect(app.cloudProvider).toBe('gdrive');
+    expect((await db.getCloudTokens())?.provider).toBe('gdrive');
+    expect(await app.providerCloud([config, google])).toBeInstanceOf(GoogleDriveCloud);
+    // A build that no longer offers Google Drive has no cloud for these tokens.
+    expect(await app.providerCloud([config])).toBeNull();
+
+    const again = new AppState();
+    await again.init(db);
+    expect(again.cloudProvider).toBe('gdrive');
+    await again.signOutCloud();
+    expect(again.cloudProvider).toBeNull();
+  });
+
+  it('treats tokens stored before Google Drive was added as OneDrive', async () => {
+    const { app, db } = await device('o');
+    await db.setCloudTokens({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 3600_000 });
+    const again = new AppState();
+    await again.init(db);
+    expect(again.cloudProvider).toBe('onedrive');
+    expect(await app.providerCloud([config])).toBeInstanceOf(OneDriveCloud);
   });
 
   it('saves rotated tokens and forgets them on sign-out', async () => {

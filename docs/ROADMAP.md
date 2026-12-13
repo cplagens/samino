@@ -16,7 +16,8 @@ Plan for the web app ([`web/`](../web)). Each step is sized for one working sess
   key wrapping, pairing check number, recovery code – tests with an in-memory fake cloud
 - [ ] W.2 OneDrive adapter (Graph app folder, OAuth PKCE) + sign-in prototype on iPhone (Home
   Screen app), Android, Windows
-- [ ] W.3 Google Drive adapter (`appDataFolder`)
+- [ ] W.3 Google Drive adapter (`appDataFolder`) – built (token flow, provider choice); open: Google
+  Cloud OAuth client + test on the phone
 - [ ] W.4 Device list, remove device with key rotation, recovery code sheet (save/print)
 - [ ] W.5 Privacy note, README and CSP updated for opt-in sync
 - [ ] W.6 Post-quantum key wrapping (design: [SYNC.md](SYNC.md#post-quantum-plan)): hybrid

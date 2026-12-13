@@ -7,9 +7,9 @@
   import { journalToMarkdown } from '../lib/export';
   import { t } from '../lib/i18n';
   import { dateStamp, isStandalone, shareOrDownload } from '../lib/platform';
-  import { syncConfig } from '../lib/sync/provider';
+  import { syncConfigs } from '../lib/sync/provider';
 
-  const syncOffered = syncConfig() !== null;
+  const syncOffered = syncConfigs().length > 0;
 
   const days = $derived(app.daysSinceBackup());
   const backupLabel = $derived(
@@ -54,7 +54,7 @@
     <a class="cell" href="#/sync">
       <span class="accent"><Icon name="cloud" /></span>
       <span class="text">
-        <span>{t('Sync with OneDrive')}</span>
+        <span>{t('Sync between devices')}</span>
         <span class="secondary">{app.syncJoined ? t('On') : t('Off')}</span>
       </span>
       <span class="chevron"><Icon name="chevron" size={18} /></span>

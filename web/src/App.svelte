@@ -7,8 +7,8 @@
   import { checkInTemplate, TRAININGS } from './lib/content';
   import { detectLang, setLang, t } from './lib/i18n';
   import { router } from './lib/router.svelte';
-  import { isSignInRedirect } from './lib/sync/oauth';
-  import { syncConfig } from './lib/sync/provider';
+  import { isSignInRedirect, withoutSignInResponse } from './lib/sync/oauth';
+  import { syncConfigs } from './lib/sync/provider';
   import { update } from './lib/update.svelte';
   import Backup from './views/Backup.svelte';
   import CheckIn from './views/CheckIn.svelte';
@@ -25,22 +25,23 @@
   import Trainings from './views/Trainings.svelte';
 
   setLang(detectLang());
+  // Back from the cloud provider's sign-in: take the one-time code or token out of the address bar
+  // at once (history, bookmarks; Google puts it in the fragment, where the router would read it),
+  // then finish the sign-in once storage is open.
+  const signInRedirect = new URL(location.href);
+  const isRedirect = isSignInRedirect(signInRedirect);
+  if (isRedirect) history.replaceState(history.state, '', withoutSignInResponse(signInRedirect));
   router.start();
 
   /** Hides the content while the app is in the background (app switcher). */
   let covered = $state(false);
 
   onMount(() => {
-    // Back from the cloud provider's sign-in: take the one-time code out of the address bar at
-    // once (history, bookmarks), then finish the sign-in once storage is open.
-    const here = new URL(location.href);
-    const signInRedirect = isSignInRedirect(here);
-    if (signInRedirect) history.replaceState(history.state, '', here.pathname + here.hash);
-    const config = syncConfig();
+    const configs = syncConfigs();
     app.init().then(async () => {
-      if (!config || app.status !== 'ready') return;
-      app.syncProvider = () => app.providerCloud(config);
-      if (signInRedirect) await app.completeCloudSignIn(config, here);
+      if (configs.length === 0 || app.status !== 'ready') return;
+      app.syncProvider = () => app.providerCloud(configs);
+      if (isRedirect) await app.completeCloudSignIn(configs, signInRedirect);
       app.requestSync(0);
     });
     const onVisibility = () => {

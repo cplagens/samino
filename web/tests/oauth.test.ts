@@ -4,10 +4,12 @@ import {
   beginSignIn,
   codeChallenge,
   completeSignIn,
+  googleDriveConfig,
   isSignInRedirect,
   OAuthError,
   oneDriveConfig,
   TokenSource,
+  withoutSignInResponse,
   type OAuthConfig,
   type PendingSignIn,
   type PendingStore,
@@ -15,6 +17,7 @@ import {
 } from '../src/lib/sync/oauth';
 
 const config: OAuthConfig = {
+  provider: 'onedrive',
   clientId: 'client-1',
   endpoint: 'https://login.example/oauth2/v2.0',
   scopes: ['Files.ReadWrite.AppFolder', 'offline_access'],
@@ -114,6 +117,14 @@ describe('PKCE', () => {
     expect(isSignInRedirect(new URL('https://a/?code=x&state=y'))).toBe(true);
     expect(isSignInRedirect(new URL('https://a/?error=access_denied&state=y'))).toBe(true);
     expect(isSignInRedirect(new URL('https://a/?tab=help'))).toBe(false);
+    expect(isSignInRedirect(new URL('https://a/#state=y&access_token=t&expires_in=3599'))).toBe(true);
+    expect(isSignInRedirect(new URL('https://a/#error=access_denied&state=y'))).toBe(true);
+    expect(isSignInRedirect(new URL('https://a/#/journal'))).toBe(false);
+  });
+
+  it('takes the code or token out of the address, keeping the route', () => {
+    expect(withoutSignInResponse(new URL('https://a/samino/?code=x&state=y#/sync'))).toBe('/samino/#/sync');
+    expect(withoutSignInResponse(new URL('https://a/samino/#state=y&access_token=t'))).toBe('/samino/');
   });
 
   it('needs a client id to offer OneDrive', () => {
@@ -128,7 +139,7 @@ describe('completeSignIn', () => {
     const pending = new MemoryPending();
     const redirect = await signInRedirect(login, pending);
     const tokens = await completeSignIn(config, redirect, pending, login.fetch, 2000);
-    expect(tokens).toEqual({ accessToken: 'a1', refreshToken: 'r1', expiresAt: 2000 + 3600_000 });
+    expect(tokens).toEqual({ provider: 'onedrive', accessToken: 'a1', refreshToken: 'r1', expiresAt: 2000 + 3600_000 });
     expect(pending.value).toBeUndefined();
     // The code works once.
     await expect(completeSignIn(config, redirect, pending, login.fetch, 2000)).rejects.toMatchObject({ code: 'no_pending' });
@@ -176,6 +187,74 @@ describe('completeSignIn', () => {
   });
 });
 
+describe('Google sign-in (token flow)', () => {
+  const google = googleDriveConfig('https://app.example/samino/', 'g-client')!;
+
+  async function begin(pending: MemoryPending) {
+    return new URL(await beginSignIn(google, pending));
+  }
+
+  it('asks for the app folder scope only, without PKCE', async () => {
+    expect(googleDriveConfig('https://a/', '')).toBeNull();
+    const pending = new MemoryPending();
+    const url = await begin(pending);
+    expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    const p = url.searchParams;
+    expect(p.get('response_type')).toBe('token');
+    expect(p.get('scope')).toBe('https://www.googleapis.com/auth/drive.appdata');
+    expect(p.get('client_id')).toBe('g-client');
+    expect(p.has('code_challenge')).toBe(false);
+    expect(pending.value).toMatchObject({ provider: 'gdrive', state: p.get('state') });
+  });
+
+  it('takes the token from the fragment, without a token request', async () => {
+    const pending = new MemoryPending();
+    const state = (await begin(pending)).searchParams.get('state');
+    const redirect = new URL(`https://app.example/samino/#state=${state}&access_token=g1&token_type=Bearer&expires_in=3599`);
+    const fetchImpl = async () => {
+      throw new Error('no request expected');
+    };
+    expect(await completeSignIn(google, redirect, pending, fetchImpl, 1000)).toEqual({
+      provider: 'gdrive',
+      accessToken: 'g1',
+      expiresAt: 1000 + 3599_000,
+    });
+    expect(pending.value).toBeUndefined();
+  });
+
+  it('rejects a wrong state, a missing token and a sign-in started for the other provider', async () => {
+    const pending = new MemoryPending();
+    await begin(pending);
+    await expect(
+      completeSignIn(google, new URL('https://a/#state=other&access_token=g1&expires_in=3599'), pending),
+    ).rejects.toMatchObject({ code: 'state_mismatch' });
+
+    let state = (await begin(pending)).searchParams.get('state');
+    await expect(completeSignIn(google, new URL(`https://a/#state=${state}&error=x&access_token=`), pending)).rejects.toMatchObject({
+      code: 'x',
+    });
+    state = (await begin(pending)).searchParams.get('state');
+    await expect(completeSignIn(google, new URL(`https://a/#state=${state}&access_token=g1`), pending)).rejects.toMatchObject({
+      code: 'bad_response',
+    });
+
+    state = new URL(await beginSignIn(config, pending)).searchParams.get('state');
+    await expect(
+      completeSignIn(google, new URL(`https://a/#state=${state}&access_token=g1&expires_in=3599`), pending),
+    ).rejects.toMatchObject({ code: 'state_mismatch' });
+  });
+
+  it('asks for a new sign-in when the token expired (no refresh token)', async () => {
+    let now = 0;
+    const source = new TokenSource(google, { provider: 'gdrive', accessToken: 'g1', expiresAt: 3599_000 }, async () => {}, undefined, () => now);
+    expect(await source.accessToken(false)).toBe('g1');
+    now = 3599_000;
+    const error = await source.accessToken(false).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OAuthError);
+    expect((error as OAuthError).signInRequired).toBe(true);
+  });
+});
+
 describe('TokenSource', () => {
   async function signedIn(login: FakeLogin) {
     const pending = new MemoryPending();
@@ -194,7 +273,7 @@ describe('TokenSource', () => {
 
     setNow(3600_000 - 60_000); // inside the 5-minute margin
     expect(await source.accessToken(false)).toBe('a2');
-    expect(saved).toEqual([{ accessToken: 'a2', refreshToken: 'r2', expiresAt: 3540_000 + 3600_000 }]);
+    expect(saved).toEqual([{ provider: 'onedrive', accessToken: 'a2', refreshToken: 'r2', expiresAt: 3540_000 + 3600_000 }]);
     expect(login.requests.at(-1)!.get('refresh_token')).toBe('r1');
   });
 

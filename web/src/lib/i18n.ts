@@ -223,18 +223,20 @@ export const de: Record<string, string> = {
     'Der Text-Export ist nicht verschlüsselt. Wer die Datei bekommt, kann sie lesen.',
   'Sync':
     'Synchronisieren',
-  'Sync with OneDrive':
-    'Mit OneDrive synchronisieren',
+  'Sync between devices':
+    'Zwischen Geräten synchronisieren',
   'On':
     'An',
   'Off':
     'Aus',
   'This recovery code is incomplete or has a typo.':
     'Dieser Wiederherstellungscode ist unvollständig oder hat einen Tippfehler.',
-  'This recovery code does not belong to the journal in your OneDrive.':
-    'Dieser Wiederherstellungscode gehört nicht zum Tagebuch in deinem OneDrive.',
-  'The sync files in your OneDrive could not be read.':
-    'Die Sync-Dateien in deinem OneDrive konnten nicht gelesen werden.',
+  'This recovery code does not belong to the journal in your {provider}.':
+    'Dieser Wiederherstellungscode gehört nicht zum Tagebuch in deinem {provider}.',
+  'The sync files in your {provider} could not be read.':
+    'Die Sync-Dateien in deinem {provider} konnten nicht gelesen werden.',
+  '{provider} did not allow access. Please sign in again and allow access to the app folder.':
+    '{provider} hat den Zugriff nicht erlaubt. Bitte melde dich neu an und erlaube den Zugriff auf den App-Ordner.',
   'No connection. Please try again later.':
     'Keine Verbindung. Bitte versuch es später noch einmal.',
   'Please sign in again.':
@@ -249,12 +251,12 @@ export const de: Record<string, string> = {
     'Nicht synchronisiert: Bitte melde dich erneut an.',
   'Not synced: something went wrong. Samino tries again later.':
     'Nicht synchronisiert: Etwas ist schiefgelaufen. Samino versucht es später erneut.',
-  'Sync will stop on this device. Your entries stay here and in your OneDrive.':
-    'Die Synchronisierung endet auf diesem Gerät. Deine Einträge bleiben hier und in deinem OneDrive.',
+  'Sync will stop on this device. Your entries stay here and in your {provider}.':
+    'Die Synchronisierung endet auf diesem Gerät. Deine Einträge bleiben hier und in deinem {provider}.',
   'Turn off sync':
     'Synchronisierung ausschalten',
-  'Samino will no longer be able to reach your OneDrive from this device.':
-    'Samino kann dann von diesem Gerät aus nicht mehr auf dein OneDrive zugreifen.',
+  'Samino will no longer be able to reach your {provider} from this device.':
+    'Samino kann dann von diesem Gerät aus nicht mehr auf dein {provider} zugreifen.',
   'Sign out':
     'Abmelden',
   'Sync is not available in this version.':
@@ -269,10 +271,12 @@ export const de: Record<string, string> = {
     'Zur Kontrolle: Tippe die letzte Gruppe des Codes ein',
   'I wrote it down':
     'Ich habe ihn aufgeschrieben',
-  'Keep your journal on several devices. Entries are encrypted on this device before they go to your OneDrive; Microsoft cannot read them. Samino only sees its own app folder.':
-    'Nutze dein Tagebuch auf mehreren Geräten. Einträge werden auf diesem Gerät verschlüsselt, bevor sie in dein OneDrive gehen; Microsoft kann sie nicht lesen. Samino sieht nur seinen eigenen App-Ordner.',
+  'Keep your journal on several devices. Entries are encrypted on this device before they go to your cloud storage; the provider cannot read them. Samino only sees its own app folder.':
+    'Nutze dein Tagebuch auf mehreren Geräten. Einträge werden auf diesem Gerät verschlüsselt, bevor sie in deinen Cloud-Speicher gehen; der Anbieter kann sie nicht lesen. Samino sieht nur seinen eigenen App-Ordner.',
   'Sync is on, but this device is signed out. Sign in again to keep syncing.':
     'Die Synchronisierung ist an, aber dieses Gerät ist abgemeldet. Melde dich erneut an, damit es weiter synchronisiert.',
+  'Sign in with Google':
+    'Mit Google anmelden',
   'Sign in with Microsoft':
     'Mit Microsoft anmelden',
   'Sync is on':
@@ -285,16 +289,16 @@ export const de: Record<string, string> = {
     'Noch nicht synchronisiert',
   'Sync now':
     'Jetzt synchronisieren',
-  'Looking for your journal in OneDrive…':
-    'Suche dein Tagebuch in OneDrive …',
+  'Looking for your journal in {provider}…':
+    'Suche dein Tagebuch in {provider} …',
   'Try again':
     'Noch einmal versuchen',
   'Name of this device':
     'Name dieses Geräts',
   'Your other devices show this name.':
     'Deine anderen Geräte zeigen diesen Namen an.',
-  'Your OneDrive already holds a Samino journal. Enter its recovery code to open it on this device.':
-    'In deinem OneDrive liegt schon ein Samino-Tagebuch. Gib seinen Wiederherstellungscode ein, um es auf diesem Gerät zu öffnen.',
+  'Your {provider} already holds a Samino journal. Enter its recovery code to open it on this device.':
+    'In deinem {provider} liegt schon ein Samino-Tagebuch. Gib seinen Wiederherstellungscode ein, um es auf diesem Gerät zu öffnen.',
   'Opening…':
     'Öffne …',
   'Open journal':
@@ -305,6 +309,52 @@ export const de: Record<string, string> = {
     'Synchronisierung einschalten',
   'Turn off sync on this device':
     'Synchronisierung auf diesem Gerät ausschalten',
+  'The two devices could not confirm each other. Please start again on both devices.':
+    'Die beiden Geräte konnten sich nicht gegenseitig bestätigen. Bitte fang auf beiden Geräten neu an.',
+  'No new device is waiting right now.':
+    'Gerade wartet kein neues Gerät.',
+  'Done. Your new device can open your journal now.':
+    'Fertig. Dein neues Gerät kann dein Tagebuch jetzt öffnen.',
+  'Nothing was shared. If the numbers were different, start again on both devices.':
+    'Es wurde nichts geteilt. Wenn die Zahlen verschieden waren, fang auf beiden Geräten neu an.',
+  'This device now syncs your journal.':
+    'Dieses Gerät synchronisiert jetzt dein Tagebuch.',
+  'The other device did not answer. Please try again.':
+    'Das andere Gerät hat nicht geantwortet. Bitte versuch es noch einmal.',
+  'Your devices':
+    'Deine Geräte',
+  'To add a device, sign in on it and choose "Ask my other device". Then check here.':
+    'Um ein Gerät hinzuzufügen, melde dich dort an und wähle „Mein anderes Gerät fragen“. Dann schau hier nach.',
+  'Check for new devices':
+    'Nach neuen Geräten suchen',
+  'A new device asked to join. Waiting for it to answer…':
+    'Ein neues Gerät möchte dazukommen. Warte auf seine Antwort …',
+  'A new device wants to read your journal. Allow it only if it shows the same number:':
+    'Ein neues Gerät möchte dein Tagebuch lesen. Erlaube es nur, wenn es dieselbe Zahl zeigt:',
+  'Check number':
+    'Prüfzahl',
+  'Same number, allow':
+    'Gleiche Zahl, erlauben',
+  'Different number, do not allow':
+    'Andere Zahl, nicht erlauben',
+  'Use another device instead':
+    'Stattdessen ein anderes Gerät nutzen',
+  'Your {provider} already holds a Samino journal. To open it here, confirm this device on a device that already syncs.':
+    'In deinem {provider} liegt schon ein Samino-Tagebuch. Um es hier zu öffnen, bestätige dieses Gerät auf einem Gerät, das schon synchronisiert.',
+  'Ask my other device':
+    'Mein anderes Gerät fragen',
+  'Use recovery code instead':
+    'Stattdessen Wiederherstellungscode nutzen',
+  'On a device that already syncs, open Settings → Sync and tap "Check for new devices".':
+    'Öffne auf einem Gerät, das schon synchronisiert, Einstellungen → Synchronisieren und tippe auf „Nach neuen Geräten suchen“.',
+  'Does your other device show the same number?':
+    'Zeigt dein anderes Gerät dieselbe Zahl?',
+  'Yes, the same':
+    'Ja, dieselbe',
+  'No, it is different':
+    'Nein, eine andere',
+  'Waiting for your other device to allow it…':
+    'Warte, bis dein anderes Gerät es erlaubt …',
 };
 
 let lang: Lang = typeof navigator === 'undefined' ? 'en' : detectLang();

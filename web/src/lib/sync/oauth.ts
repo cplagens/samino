@@ -1,18 +1,29 @@
-// Sign-in for the sync provider: OAuth 2.0 authorization code flow with PKCE, written with `fetch`
-// (no Microsoft SDK). Microsoft identity platform, "single-page application" redirect platform:
-// the token endpoint answers browsers via CORS and gives a refresh token (about 24 h, rotating).
+// Sign-in for the sync provider, written with `fetch` (no provider SDK).
+// - Microsoft (OneDrive): authorization code flow with PKCE, "single-page application" redirect
+//   platform: the token endpoint answers browsers via CORS and gives a refresh token (about 24 h,
+//   rotating).
+// - Google (Drive): token flow (`response_type=token`). Google gives browser apps no refresh token
+//   (the code flow needs a client secret), so the access token (about 1 h) is all there is; when it
+//   expires, the user signs in again (usually one tap, the account is remembered).
 //
 // Flow: `beginSignIn` makes the verifier + state, keeps them in a `PendingStore` and returns the
-// URL to open; the provider redirects back with `?code=…&state=…`; `completeSignIn` checks the
-// state and exchanges the code. `TokenSource` then hands out access tokens to `OneDriveCloud`
+// URL to open; the provider redirects back with `?code=…&state=…` (Google: `#access_token=…&state=…`);
+// `completeSignIn` checks the state and exchanges the code. `TokenSource` then hands out access tokens to `OneDriveCloud`
 // and refreshes them. Tokens are kept on this device only (the caller decides where).
 
-import type { AccessToken } from './onedrive';
+import type { AccessToken } from './http';
+
+export type ProviderId = 'onedrive' | 'gdrive';
 
 export interface OAuthConfig {
+  provider: ProviderId;
   clientId: string;
   /** e.g. `https://login.microsoftonline.com/consumers/oauth2/v2.0` – `/authorize` and `/token` are added. */
   endpoint: string;
+  /** Overrides `${endpoint}/authorize`. */
+  authorizeUrl?: string;
+  /** `code` (PKCE, default) or `token` (access token in the redirect's fragment, no refresh). */
+  responseType?: 'code' | 'token';
   scopes: string[];
   /** Where the provider sends the user back: the app's own address, registered in the app registration. */
   redirectUri: string;
@@ -28,10 +39,33 @@ export const oneDriveClientId: string = import.meta.env.VITE_ONEDRIVE_CLIENT_ID 
 /** OneDrive config for this build, or null when the build has no client id (sync not offered). */
 export function oneDriveConfig(redirectUri: string, clientId = oneDriveClientId): OAuthConfig | null {
   if (!clientId) return null;
-  return { clientId, endpoint: ONEDRIVE_ENDPOINT, scopes: ONEDRIVE_SCOPES, redirectUri };
+  return { provider: 'onedrive', clientId, endpoint: ONEDRIVE_ENDPOINT, scopes: ONEDRIVE_SCOPES, redirectUri };
+}
+
+/** Google Drive: Samino's hidden app data folder only. */
+export const GOOGLE_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
+export const GOOGLE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
+
+/** Client id of the Google Cloud OAuth client ("Web application"), set at build time (`VITE_GOOGLE_CLIENT_ID`). */
+export const googleClientId: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+
+/** Google Drive config for this build, or null when the build has no client id. */
+export function googleDriveConfig(redirectUri: string, clientId = googleClientId): OAuthConfig | null {
+  if (!clientId) return null;
+  return {
+    provider: 'gdrive',
+    clientId,
+    endpoint: 'https://accounts.google.com/o/oauth2/v2',
+    authorizeUrl: GOOGLE_AUTHORIZE,
+    responseType: 'token',
+    scopes: GOOGLE_SCOPES,
+    redirectUri,
+  };
 }
 
 export interface Tokens {
+  /** Missing in tokens stored before Google Drive was added: OneDrive. */
+  provider?: ProviderId;
   accessToken: string;
   refreshToken?: string;
   /** Milliseconds since the epoch. */
@@ -40,6 +74,8 @@ export interface Tokens {
 
 /** What `beginSignIn` must remember until the redirect comes back (may be a page reload later). */
 export interface PendingSignIn {
+  /** Missing in sign-ins started before Google Drive was added: OneDrive. */
+  provider?: ProviderId;
   state: string;
   verifier: string;
   createdAt: number;
@@ -91,24 +127,45 @@ export async function codeChallenge(verifier: string): Promise<string> {
 export async function beginSignIn(config: OAuthConfig, pending: PendingStore, now = Date.now()): Promise<string> {
   const verifier = randomString(32); // 43 characters, the minimum RFC 7636 allows
   const state = randomString(16);
-  await pending.set({ state, verifier, createdAt: now });
+  await pending.set({ provider: config.provider, state, verifier, createdAt: now });
   const params = new URLSearchParams({
     client_id: config.clientId,
-    response_type: 'code',
+    response_type: config.responseType ?? 'code',
     redirect_uri: config.redirectUri,
     scope: config.scopes.join(' '),
     state,
-    code_challenge: await codeChallenge(verifier),
-    code_challenge_method: 'S256',
-    response_mode: 'query',
-    prompt: 'select_account',
   });
-  return `${config.endpoint}/authorize?${params}`;
+  if (config.responseType === 'token') {
+    params.set('include_granted_scopes', 'true');
+  } else {
+    params.set('code_challenge', await codeChallenge(verifier));
+    params.set('code_challenge_method', 'S256');
+    params.set('response_mode', 'query');
+  }
+  params.set('prompt', 'select_account');
+  return `${config.authorizeUrl ?? `${config.endpoint}/authorize`}?${params}`;
 }
 
-/** True when `url` is a redirect back from the provider (has `code` or `error`, and `state`). */
+/**
+ * The provider's answer in a redirect URL: the query (code flow) or the fragment (token flow),
+ * or null when `url` is no redirect back from the provider. A route fragment (`#/journal`) is none.
+ */
+export function signInResponse(url: URL): URLSearchParams | null {
+  const isResponse = (p: URLSearchParams) =>
+    p.has('state') && (p.has('code') || p.has('access_token') || p.has('error'));
+  if (isResponse(url.searchParams)) return url.searchParams;
+  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+  return url.hash.startsWith('#/') || !isResponse(fragment) ? null : fragment;
+}
+
+/** True when `url` is a redirect back from the provider (has `code`, `access_token` or `error`, and `state`). */
 export function isSignInRedirect(url: URL): boolean {
-  return url.searchParams.has('state') && (url.searchParams.has('code') || url.searchParams.has('error'));
+  return signInResponse(url) !== null;
+}
+
+/** The address without the provider's answer, for `history.replaceState` (it holds a code or token). */
+export function withoutSignInResponse(url: URL): string {
+  return url.searchParams.has('state') ? url.pathname + url.hash : url.pathname;
 }
 
 /**
@@ -125,11 +182,20 @@ export async function completeSignIn(
 ): Promise<Tokens> {
   const started = await pending.get();
   await pending.clear();
-  const error = redirect.searchParams.get('error');
+  const response = signInResponse(redirect);
+  if (!response) throw new OAuthError('bad_response');
+  const error = response.get('error');
   if (error) throw new OAuthError(error);
   if (!started || now - started.createdAt > PENDING_MAX_AGE) throw new OAuthError('no_pending');
-  if (redirect.searchParams.get('state') !== started.state) throw new OAuthError('state_mismatch');
-  const code = redirect.searchParams.get('code');
+  if (response.get('state') !== started.state) throw new OAuthError('state_mismatch');
+  if ((started.provider ?? 'onedrive') !== config.provider) throw new OAuthError('state_mismatch');
+  if (config.responseType === 'token') {
+    const accessToken = response.get('access_token');
+    const expiresIn = Number(response.get('expires_in'));
+    if (!accessToken || !(expiresIn > 0)) throw new OAuthError('bad_response');
+    return { provider: config.provider, accessToken, expiresAt: now + expiresIn * 1000 };
+  }
+  const code = response.get('code');
   if (!code) throw new OAuthError('bad_response');
   return tokenRequest(
     config,
@@ -181,6 +247,7 @@ async function tokenRequest(
   const { access_token, refresh_token, expires_in } = json;
   if (typeof access_token !== 'string' || typeof expires_in !== 'number') throw new OAuthError('bad_response');
   return {
+    provider: config.provider,
     accessToken: access_token,
     refreshToken: typeof refresh_token === 'string' ? refresh_token : undefined,
     expiresAt: now + expires_in * 1000,
@@ -188,7 +255,7 @@ async function tokenRequest(
 }
 
 /**
- * Hands out access tokens (an `AccessToken` for `OneDriveCloud`): the stored one while it is
+ * Hands out access tokens (an `AccessToken` for the cloud adapter): the stored one while it is
  * valid, otherwise a refreshed one, which is saved via `save` (the refresh token rotates).
  * Concurrent callers share one refresh. Throws `OAuthError` with `signInRequired` when the user
  * has to sign in again.
@@ -204,6 +271,10 @@ export class TokenSource {
     private readonly clock: () => number = Date.now,
   ) {}
 
+  get provider(): ProviderId {
+    return this.config.provider;
+  }
+
   readonly accessToken: AccessToken = async (refresh) => {
     if (!refresh && this.tokens.expiresAt - EXPIRY_MARGIN > this.clock()) return this.tokens.accessToken;
     return (await this.refresh()).accessToken;
@@ -213,6 +284,7 @@ export class TokenSource {
     this.refreshing ??= (async () => {
       try {
         const current = this.tokens.refreshToken;
+        // Google: no refresh token, the user signs in again.
         if (!current) throw new OAuthError('no_refresh_token');
         const fresh = await refreshTokens(this.config, current, this.fetchImpl, this.clock());
         // Keep the old refresh token if the provider sent none.

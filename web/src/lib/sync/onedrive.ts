@@ -4,23 +4,12 @@
 // Sign-in (OAuth PKCE) is separate: this adapter only asks for an access token.
 
 import type { Cloud, CloudFile } from './engine';
+import { AuthorizedClient, CloudError } from './http';
 
 export const GRAPH = 'https://graph.microsoft.com/v1.0';
 const APP_FOLDER = `${GRAPH}/me/drive/special/approot`;
 
-/** Returns a valid access token; `refresh` asks for a new one (the old one was rejected). */
-export type AccessToken = (refresh: boolean) => Promise<string>;
-
-/** A failed provider request. `status` 0 means no connection. Nothing was changed locally. */
-export class CloudError extends Error {
-  constructor(
-    readonly status: number,
-    /** Seconds to wait before the next round, when the provider says so (429, 503). */
-    readonly retryAfter?: number,
-  ) {
-    super(status === 0 ? 'Cloud not reachable' : `Cloud request failed (${status})`);
-  }
-}
+export { CloudError, type AccessToken } from './http';
 
 interface DriveItem {
   name: string;
@@ -38,12 +27,7 @@ const itemPath = (name: string) =>
     .map(encodeURIComponent)
     .join('/');
 
-export class OneDriveCloud implements Cloud {
-  constructor(
-    private readonly token: AccessToken,
-    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
-
+export class OneDriveCloud extends AuthorizedClient implements Cloud {
   async list(prefix: string): Promise<CloudFile[]> {
     const folder = itemPath(prefix);
     const files: CloudFile[] = [];
@@ -93,28 +77,5 @@ export class OneDriveCloud implements Cloud {
 
   async delete(name: string): Promise<void> {
     await this.request(`${APP_FOLDER}:/${itemPath(name)}`, { method: 'DELETE' }, [404]);
-  }
-
-  /** A Graph request with the access token; a rejected token is refreshed once. */
-  private async request(url: string, init: RequestInit, accept: number[] = []): Promise<Response> {
-    let res = await this.send(url, init, await this.token(false));
-    if (res.status === 401) res = await this.send(url, init, await this.token(true));
-    if (res.ok || accept.includes(res.status)) return res;
-    throw this.failure(res);
-  }
-
-  private async send(url: string, init: RequestInit, token?: string): Promise<Response> {
-    const headers = new Headers(init.headers);
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-    try {
-      return await this.fetchImpl(url, { ...init, headers, cache: 'no-store' });
-    } catch {
-      throw new CloudError(0);
-    }
-  }
-
-  private failure(res: Response): CloudError {
-    const seconds = Number(res.headers.get('Retry-After'));
-    return new CloudError(res.status, Number.isFinite(seconds) && seconds > 0 ? seconds : undefined);
   }
 }

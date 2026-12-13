@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 /** All files below `dir`, as paths relative to `root`, with forward slashes. */
@@ -41,27 +41,44 @@ function serviceWorker(): Plugin {
 }
 
 /**
- * Strict Content Security Policy for the built app: only its own files, no network connections to
- * anywhere else. A journal app has no reason to talk to other servers.
+ * Hosts of the opt-in sync providers. The built app may connect only to the providers this build
+ * offers (client id set); a build without sync connects nowhere.
  */
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
-  "manifest-src 'self'",
-  "worker-src 'self'",
-  "base-uri 'self'",
-  "form-action 'none'",
-].join('; ');
+const SYNC_HOSTS: Record<string, string[]> = {
+  VITE_GOOGLE_CLIENT_ID: ['https://www.googleapis.com'],
+  // Sign-in, Graph, and the pre-authenticated download URLs of personal OneDrive.
+  VITE_ONEDRIVE_CLIENT_ID: ['https://login.microsoftonline.com', 'https://graph.microsoft.com', 'https://*.1drv.com'],
+};
+
+/**
+ * Strict Content Security Policy for the built app: only its own files, and the sync provider
+ * hosts when sync is offered. No other server.
+ */
+function csp(env: Record<string, string>): string {
+  const sync = Object.entries(SYNC_HOSTS).flatMap(([key, hosts]) => (env[key] ? hosts : []));
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    ["connect-src 'self'", ...sync].join(' '),
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
+}
 
 function contentSecurityPolicy(): Plugin {
+  let policy = '';
   return {
     name: 'samino-csp',
     apply: 'build',
+    configResolved(config) {
+      policy = csp(loadEnv(config.mode, typeof config.envDir === 'string' ? config.envDir : config.root, 'VITE_'));
+    },
     transformIndexHtml: () => [
-      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
     ],
   };
 }

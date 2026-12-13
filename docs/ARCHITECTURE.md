@@ -67,5 +67,5 @@ apps).
 ## 5. Testing
 
 - Vitest in `web/tests`: backup crypto and merge, database upgrades, model, translations, sync
-  engine (in-memory fake cloud), OneDrive adapter and OAuth (fake endpoints).
+  engine (in-memory fake cloud), OneDrive and Google Drive adapters and OAuth (fake endpoints).
 - `npm run check` (svelte-check), `npm test`, `npm run build`; the GitHub workflow runs all three.

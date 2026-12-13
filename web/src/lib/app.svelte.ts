@@ -11,17 +11,29 @@ import {
 } from './backup';
 import { Database } from './db';
 import {
+  answerPairing,
+  approvePairing,
+  approverCheckNumber,
+  completePairing,
   createJournal,
   emptySyncState,
   joinWithRecoveryCode,
+  listPairingRequests,
   openOwnKey,
   readJournal,
+  rejectPairing,
+  requestPairing,
+  revealPairing,
   syncOnce,
+  type ApproverPairing,
   type Cloud,
+  type NewDevicePairing,
   type SyncResult,
 } from './sync/engine';
 import { createDeviceKeys, SyncError, type DeviceKeys } from './sync/keys';
-import { CloudError, OneDriveCloud } from './sync/onedrive';
+import { GoogleDriveCloud } from './sync/gdrive';
+import { CloudError } from './sync/http';
+import { OneDriveCloud } from './sync/onedrive';
 import {
   beginSignIn,
   completeSignIn,
@@ -29,6 +41,7 @@ import {
   OAuthError,
   TokenSource,
   type OAuthConfig,
+  type ProviderId,
 } from './sync/oauth';
 import { createEntry, newId, nowISO, type JournalEntry, type TrainingSession } from './model';
 import { requestPersistentStorage } from './platform';
@@ -52,6 +65,8 @@ export class AppState {
   syncing = $state(false);
   /** Signed in to the cloud provider on this device (tokens stored). */
   cloudSignedIn = $state(false);
+  /** The provider signed in to on this device, or null. */
+  cloudProvider = $state<ProviderId | null>(null);
   /** Error code of the last failed sign-in (`OAuthError.code`), until the next attempt. */
   signInError = $state<string | null>(null);
   /** This device has joined a sync journal (its key is stored). */
@@ -83,6 +98,7 @@ export class AppState {
       this.sessions = sessions;
       this.lastBackupAt = lastBackupAt ?? null;
       this.cloudSignedIn = tokens !== undefined;
+      this.cloudProvider = tokens ? (tokens.provider ?? 'onedrive') : null;
       this.syncJoined = journal !== undefined;
       this.lastSyncAt = lastSyncAt ?? null;
       this.status = 'ready';
@@ -152,10 +168,16 @@ export class AppState {
     this.syncTimer = setTimeout(() => void this.syncQuietly(), delay);
   }
 
-  /** The cloud of the signed-in provider, or null when not signed in. */
-  async providerCloud(config: OAuthConfig, fetchImpl?: typeof fetch): Promise<Cloud | null> {
-    const tokens = await this.cloudTokens(config, fetchImpl);
-    return tokens ? new OneDriveCloud(tokens.accessToken, fetchImpl) : null;
+  /**
+   * The cloud of the signed-in provider, or null when not signed in (or this build does not offer
+   * that provider any more). `configs`: the providers this build offers.
+   */
+  async providerCloud(configs: OAuthConfig | OAuthConfig[], fetchImpl?: typeof fetch): Promise<Cloud | null> {
+    const tokens = await this.cloudTokens(configs, fetchImpl);
+    if (!tokens) return null;
+    return tokens.provider === 'gdrive'
+      ? new GoogleDriveCloud(tokens.accessToken, fetchImpl)
+      : new OneDriveCloud(tokens.accessToken, fetchImpl);
   }
 
   /** This device's sync identity, created and stored on first use. */
@@ -200,6 +222,54 @@ export class AppState {
     this.syncJoined = true;
   }
 
+  // Pairing (docs/SYNC.md, "Add a second device"). The pairing objects only live in memory: a
+  // pairing that is left half-way is simply started again.
+
+  /** New device: asks the devices that already joined for the journal key. */
+  async requestDevicePairing(cloud: Cloud): Promise<NewDevicePairing> {
+    return requestPairing(cloud, await this.deviceKeys());
+  }
+
+  /** New device: the check number once another device answered, else null (ask again later). */
+  async newDeviceCheckNumber(cloud: Cloud, pairing: NewDevicePairing): Promise<string | null> {
+    return revealPairing(cloud, await this.deviceKeys(), pairing);
+  }
+
+  /**
+   * New device, after the user confirmed the number: joins once the other device approved.
+   * Returns false while it has not approved yet.
+   */
+  async finishDevicePairing(cloud: Cloud, deviceName: string, pairing: NewDevicePairing): Promise<boolean> {
+    const session = await completePairing(cloud, await this.deviceKeys(), deviceName, pairing);
+    if (!session) return false;
+    await this.store.setJournal(session);
+    this.syncJoined = true;
+    return true;
+  }
+
+  /** Joined device: answers the first device that waits for approval; null when none waits. */
+  async answerDevicePairing(cloud: Cloud): Promise<ApproverPairing | null> {
+    const [request] = await listPairingRequests(cloud);
+    return request ? answerPairing(cloud, await this.deviceKeys(), request) : null;
+  }
+
+  /** Joined device: the check number once the new device revealed its nonce, else null. */
+  async approverCheckNumber(cloud: Cloud, pairing: ApproverPairing): Promise<string | null> {
+    return approverCheckNumber(cloud, await this.deviceKeys(), pairing);
+  }
+
+  /** Joined device, after the user confirmed the same number on both screens. */
+  async approveDevice(cloud: Cloud, pairing: ApproverPairing): Promise<void> {
+    const session = await this.store.getJournal();
+    if (!session) throw new SyncError('notApproved');
+    await approvePairing(cloud, session, await this.deviceKeys(), pairing);
+  }
+
+  /** Either side: the user said no or gave up; removes the pairing messages. */
+  async cancelPairing(cloud: Cloud, requestId: string): Promise<void> {
+    await rejectPairing(cloud, requestId);
+  }
+
   /** Turns sync off on this device: forgets journal key and sync state; all entries stay. */
   async leaveSync(): Promise<void> {
     if (this.syncTimer) clearTimeout(this.syncTimer);
@@ -220,19 +290,27 @@ export class AppState {
   /**
    * At app start: when `url` is the provider's redirect, finishes the sign-in and stores the
    * tokens. Returns false when `url` is no redirect. Failures end up in `signInError`, never thrown.
-   * The caller removes the query from the address bar first (it holds the one-time code).
+   * The caller removes the answer from the address bar first (it holds the one-time code or token).
+   * `configs`: the providers this build offers; the pending sign-in says which one was used.
    */
   async completeCloudSignIn(
-    config: OAuthConfig,
+    configs: OAuthConfig | OAuthConfig[],
     url: URL,
     fetchImpl?: typeof fetch,
   ): Promise<boolean> {
     if (!isSignInRedirect(url)) return false;
     const db = this.store;
     try {
+      const started = await db.pendingSignIn.get();
+      const config = configFor([configs].flat(), started?.provider ?? 'onedrive');
+      if (!config) {
+        await db.pendingSignIn.clear();
+        throw new OAuthError('no_pending');
+      }
       const tokens = await completeSignIn(config, url, db.pendingSignIn, fetchImpl);
       await db.setCloudTokens(tokens);
       this.cloudSignedIn = true;
+      this.cloudProvider = config.provider;
       this.signInError = null;
     } catch (error) {
       this.signInError = error instanceof OAuthError ? error.code : 'unexpected';
@@ -241,10 +319,14 @@ export class AppState {
   }
 
   /** Access tokens for the cloud adapter, or null when not signed in. Refreshed tokens are saved. */
-  async cloudTokens(config: OAuthConfig, fetchImpl?: typeof fetch): Promise<TokenSource | null> {
+  async cloudTokens(
+    configs: OAuthConfig | OAuthConfig[],
+    fetchImpl?: typeof fetch,
+  ): Promise<TokenSource | null> {
     const db = this.store;
     const tokens = await db.getCloudTokens();
-    if (!tokens) return null;
+    const config = configFor([configs].flat(), tokens?.provider ?? 'onedrive');
+    if (!tokens || !config) return null;
     return new TokenSource(config, tokens, (fresh) => db.setCloudTokens(fresh), fetchImpl);
   }
 
@@ -252,6 +334,7 @@ export class AppState {
   async signOutCloud(): Promise<void> {
     await this.store.forgetCloudSignIn();
     this.cloudSignedIn = false;
+    this.cloudProvider = null;
   }
 
   private get store(): Database {
@@ -325,6 +408,8 @@ export class AppState {
     return Math.round((startOf(now) - startOf(last)) / 86_400_000);
   }
 }
+
+const configFor = (configs: OAuthConfig[], provider: ProviderId) => configs.find((c) => c.provider === provider);
 
 function syncProblemOf(error: unknown): SyncProblem {
   if (error instanceof CloudError && error.status === 0) return 'offline';
