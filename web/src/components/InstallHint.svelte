@@ -28,6 +28,12 @@
   }
 
   function text(): string {
+    // The browser offers its own install dialog: point to the button instead of the menus.
+    if (install.prompt) {
+      return t(
+        'Install Samino with the button below. It then opens like an app, works offline and the browser keeps its data more reliably.',
+      );
+    }
     switch (kind) {
       case 'ios-safari':
         return t(

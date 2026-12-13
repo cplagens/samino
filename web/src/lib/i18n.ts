@@ -162,6 +162,8 @@ export const de: Record<string, string> = {
     'Tippe auf das Menü ⋮ und dann auf „Zum Startbildschirm hinzufügen“ oder „Installieren“. Samino öffnet sich dann wie eine App, funktioniert offline und der Browser bewahrt die Daten zuverlässiger auf.',
   'In Safari, choose File and then “Add to Dock”. Samino then opens as its own app. In a normal tab, Safari may delete your entries after 7 days without use.':
     'Wähle in Safari „Ablage“ und dann „Zum Dock hinzufügen“. Samino öffnet sich dann als eigene App. In einem normalen Tab kann Safari deine Einträge nach 7 Tagen ohne Nutzung löschen.',
+  'Install Samino with the button below. It then opens like an app, works offline and the browser keeps its data more reliably.':
+    'Installiere Samino mit dem Button unten. Es öffnet sich dann wie eine App, funktioniert offline und der Browser bewahrt die Daten zuverlässiger auf.',
   'Click the install icon at the right of the address bar, or find “Install” in the browser menu. Samino then opens in its own window and works offline.':
     'Klicke rechts in der Adressleiste auf das Installieren-Symbol oder suche „Installieren“ im Browser-Menü. Samino öffnet sich dann in einem eigenen Fenster und funktioniert offline.',
   'Firefox on the computer cannot install web apps. Your entries stay in this browser: save a backup now and then, or open Samino in Chrome, Edge or Safari to install it.':
