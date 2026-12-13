@@ -63,26 +63,6 @@
       )}
 </p>
 
-<section class="group">
-  <a class="cell" href="#/help">
-    <span class="accent"><Icon name="phone" /></span>
-    <span>{t('Help in a crisis')}</span>
-    <span class="chevron"><Icon name="chevron" size={18} /></span>
-  </a>
-</section>
-
-<h2 class="group-title">{t('About')}</h2>
-<section class="group">
-  <div class="cell">
-    <span>{t('Version')}</span>
-    <span class="value">{__APP_VERSION__}</span>
-  </div>
-</section>
-<p class="footer-note">
-  {t('Your entries stay on this device. No account, no tracking, no ads.')}
-  {t('Samino is a journal, not a medical product. It does not replace therapy or medical advice.')}
-</p>
-
 <style>
   .text {
     flex: 1;
@@ -92,10 +72,6 @@
   }
   .secondary {
     font-size: 13px;
-    color: var(--secondary);
-  }
-  .value {
-    margin-left: auto;
     color: var(--secondary);
   }
   .ok {

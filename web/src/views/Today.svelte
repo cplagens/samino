@@ -36,14 +36,6 @@
 
 <BackupReminder />
 
-<section class="group">
-  <a class="cell" href="#/help">
-    <span class="accent"><Icon name="phone" /></span>
-    <span>{t('Help in a crisis')}</span>
-    <span class="chevron"><Icon name="chevron" size={18} /></span>
-  </a>
-</section>
-
 <style>
   .card {
     padding-top: 14px;

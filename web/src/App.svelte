@@ -10,9 +10,9 @@
   import { update } from './lib/update.svelte';
   import Backup from './views/Backup.svelte';
   import CheckIn from './views/CheckIn.svelte';
-  import CrisisHelp from './views/CrisisHelp.svelte';
-  import EntryDetail from './views/EntryDetail.svelte';
+    import EntryDetail from './views/EntryDetail.svelte';
   import EntryEditor from './views/EntryEditor.svelte';
+  import Help from './views/Help.svelte';
   import Journal from './views/Journal.svelte';
   import Search from './views/Search.svelte';
   import Settings from './views/Settings.svelte';
@@ -59,9 +59,9 @@
     <div class="empty">
       <Icon name="info" size={48} />
       <p>{t('Samino cannot store data in this browser. Private browsing may be turned on.')}</p>
-      <a class="btn" href="#/help">{t('Help in a crisis')}</a>
+      <a class="btn" href="#/help">{t('Help')}</a>
     </div>
-    {#if route.name === 'help'}<CrisisHelp />{/if}
+    {#if route.name === 'help'}<Help />{/if}
   {:else}
     {#key route}
       {#if route.name === 'today'}
@@ -89,7 +89,7 @@
       {:else if route.name === 'backup'}
         <Backup />
       {:else if route.name === 'help'}
-        <CrisisHelp />
+        <Help />
       {/if}
     {/key}
   {/if}

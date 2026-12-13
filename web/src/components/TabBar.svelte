@@ -4,11 +4,12 @@
   import Icon from './Icon.svelte';
 
   const tabs = [
-    { path: '/', label: 'Today', icon: 'today', match: ['today', 'checkin', 'help'] },
+    { path: '/', label: 'Today', icon: 'today', match: ['today', 'checkin'] },
     { path: '/journal', label: 'Journal', icon: 'journal', match: ['journal', 'entry', 'new', 'edit'] },
     { path: '/trainings', label: 'Trainings', icon: 'leaf', match: ['trainings', 'training'] },
     { path: '/search', label: 'Search', icon: 'search', match: ['search'] },
     { path: '/settings', label: 'Settings', icon: 'settings', match: ['settings', 'backup'] },
+    { path: '/help', label: 'Help', icon: 'help', match: ['help'] },
   ];
 </script>
 
@@ -30,7 +31,7 @@
     bottom: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 6px 4px calc(env(safe-area-inset-bottom) + 4px);
     background: color-mix(in srgb, var(--card) 85%, transparent);
     backdrop-filter: blur(18px);
@@ -47,6 +48,23 @@
     color: var(--secondary);
     text-decoration: none;
     padding: 2px 0;
+  }
+  span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Six tabs: smaller labels on phones, so "Einstellungen" fits from 375 pt up. */
+  @media (max-width: 400px) {
+    .tabbar {
+      padding-left: 0;
+      padding-right: 0;
+    }
+    a {
+      font-size: 9.5px;
+      letter-spacing: -0.3px;
+    }
   }
   a.active {
     color: var(--accent);

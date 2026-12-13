@@ -15,6 +15,7 @@ export const de: Record<string, string> = {
   Trainings: 'Trainings',
   Search: 'Suche',
   Settings: 'Einstellungen',
+  Help: 'Hilfe',
   Back: 'Zurück',
   Cancel: 'Abbrechen',
   Save: 'Sichern',
@@ -111,7 +112,6 @@ export const de: Record<string, string> = {
   'Help in a crisis': 'Hilfe in der Krise',
   'If you are in danger or thinking about hurting yourself, please reach out now. You are not alone.':
     'Wenn du in Gefahr bist oder daran denkst, dir etwas anzutun, hol dir bitte jetzt Hilfe. Du bist nicht allein.',
-  Germany: 'Deutschland',
   Emergency: 'Notruf',
   'Acute danger to life': 'Akute Lebensgefahr',
   TelefonSeelsorge: 'TelefonSeelsorge',
@@ -124,8 +124,14 @@ export const de: Record<string, string> = {
   // Settings, storage, install
   About: 'Über Samino',
   Version: 'Version',
-  'Your entries stay on this device. No account, no tracking, no ads.':
-    'Deine Einträge bleiben auf diesem Gerät. Kein Konto, kein Tracking, keine Werbung.',
+  'Samino is a private journal for your mind: free notes, a morning and an evening check-in, and short trainings for safety and resilience.':
+    'Samino ist ein privates Tagebuch für deinen Kopf: freie Notizen, ein Morgen- und ein Abend-Check-in und kurze Trainings für Sicherheit und Widerstandskraft.',
+  'Your entries stay on this device. No account, no tracking, no ads. Save a backup now and then in Settings, so nothing gets lost.':
+    'Deine Einträge bleiben auf diesem Gerät. Kein Konto, kein Tracking, keine Werbung. Sichere ab und zu ein Backup in den Einstellungen, damit nichts verloren geht.',
+  'Support Samino': 'Samino unterstützen',
+  'Buy me a coffee': 'Spendier mir einen Kaffee',
+  'Voluntary, via PayPal. Samino stays free and unlocks nothing.':
+    'Freiwillig, über PayPal. Samino bleibt kostenlos, es wird nichts freigeschaltet.',
   Storage: 'Speicher',
   'Stored permanently': 'Dauerhaft gespeichert',
   'Not marked as permanent yet': 'Noch nicht als dauerhaft markiert',
