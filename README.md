@@ -19,11 +19,6 @@
 Samino is a journal, not a medical product. If you are in crisis, contact your local emergency
 number or a crisis line (in Germany: TelefonSeelsorge 0800 111 0 111).
 
-## Build
-
-Xcode 27, iOS 26 SDK. Open `Samino.xcodeproj`, choose your team under *Signing & Capabilities*,
-run. `scripts/check.sh` builds and runs the tests on the simulator.
-
 ## Web app
 
 **<https://cplagens.github.io/samino/>** – Samino as an installable web app (PWA). It runs in the
@@ -51,6 +46,11 @@ Samino runs in a normal tab and backups matter even more.
 
 Not (yet) in the web app: app lock with Face ID, reminders, images. The source is in
 [`web/`](web); details, limits and setup: [docs/WEB.md](docs/WEB.md).
+
+## Build
+
+Xcode 27, iOS 26 SDK. Open `Samino.xcodeproj`, choose your team under *Signing & Capabilities*,
+run. `scripts/check.sh` builds and runs the tests on the simulator.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 
